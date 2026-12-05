@@ -18,6 +18,9 @@ Xiaomi HyperOS launcher. It targets 11″ and 8″ tablets and phones. Main feat
 - Light/dark appearance that follows the system by default.
 - Animations setting that follows Android's animator duration scale by default.
 - Customizable home swipe gestures (swipe down / swipe up → Search, Notifications, None).
+- Built-in Weather (from the author's Skies Weather app): a Weather screen (also listed as its own
+  app) and Weather widgets in three sizes. Open-Meteo data, current location or searched places.
+- Android widgets can keep their own look or be recoloured to match Clear/Tinted (Settings).
 
 Package / application id: `com.vitro.launcher`.
 
@@ -26,7 +29,8 @@ Package / application id: `com.vitro.launcher`.
 - Kotlin 2.0.20, Jetpack Compose (BOM 2024.09.03), Material 3 (icons only, iOS-styled UI).
 - Android Gradle Plugin 8.6.0, Gradle 8.10.2 (wrapper), JDK 17.
 - compileSdk / targetSdk 35, minSdk 29.
-- No third-party UI libraries. No network access.
+- No third-party UI libraries. Network access only for Weather (Open-Meteo, plus a reverse-geocode
+  fallback in `Locator`); approximate location only, asked for by the Weather screen.
 
 ## Project Structure
 
@@ -45,6 +49,8 @@ app/src/main/java/com/vitro/launcher/
   Motion.kt            Animation scale (system / on / off) for Compose and window transitions
   Gestures.kt          Notification shade expansion
   Library.kt           App Library categorization
+  weather/             Weather, copied from Skies Weather: data/ (Open-Meteo client, Store,
+                       Locator), ui/ (WeatherActivity and its screens), WeatherHub (widget data)
   ui/
     HomeScreen.kt      Pager (Today | pages | App Library), grid, dock, edit bar, drag layer
     Today.kt           Today view and its edit mode
@@ -52,6 +58,7 @@ app/src/main/java/com/vitro/launcher/
     Search.kt          Spotlight search
     Overlays.kt        Folders, context menu, alerts, widget gallery
     Widgets.kt         Built-in widgets and the widget palette
+    WeatherWidget.kt   Weather widget (Small/Medium/Large)
     AppWidgetUi.kt     Hosting real Android widgets in Compose
     Glass.kt           Liquid Glass AGSL shader + Modifier.glass
     Icons.kt           Icon rendering per style, jiggle
@@ -121,6 +128,11 @@ run.sh, shot.sh        Build/install and screenshot helpers (POSIX sh, use ADB_S
   to accept it.
 - Dark-mode icons: legacy (non-adaptive) icons with baked-in plates are recolored by plate
   detection in `AppRepository`; unusual icons can still look off.
+
+- Weather came from https://github.com/nikunjsingh93/skies-weather (same author) as a copy, not a
+  dependency: Skies' RemoteViews widgets and RefreshJob were left out; Vitro's own Compose widget
+  reads `WeatherHub`, which refreshes on Home resume when a Weather widget exists and data is
+  older than 30 minutes. The Weather screen shares the "skies" SharedPreferences store.
 
 ## Conventions
 

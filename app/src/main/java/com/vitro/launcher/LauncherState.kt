@@ -385,6 +385,10 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
         save()
     }
 
+    /** True when a built-in widget of [type] is on a Home page or in the Today view. */
+    fun hasWidget(type: WidgetType) =
+        (layout.pages.flatten() + today).any { it is HomeItem.Widget && !it.isAppWidget && it.type == type }
+
     // ------------------------------------------------------------------ Today view
 
     private fun defaultToday() = listOf(

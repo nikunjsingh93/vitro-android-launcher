@@ -70,6 +70,10 @@ class Prefs(context: Context) {
     private val _tintHue = int("tintHue", -1)
     var tintHue: Int get() = _tintHue.value; set(v) { _tintHue.value = v; sp.edit().putInt("tintHue", v).apply() }
 
+    /** Android (third-party) widgets: 0 = their own look, 1 = recoloured to match Clear/Tinted icons. */
+    private val _appWidgetStyle = int("appWidgetStyle", 0)
+    var appWidgetStyle: Int get() = _appWidgetStyle.value; set(v) { _appWidgetStyle.value = v; sp.edit().putInt("appWidgetStyle", v).apply() }
+
     /** Tinted icon tone 0..100: 0 = white, 50 = pure colour, 100 = darkest. */
     private val _tintTone = int("tintTone", 50)
     var tintTone: Int get() = _tintTone.value; set(v) { _tintTone.value = v; sp.edit().putInt("tintTone", v).apply() }

@@ -16,4 +16,12 @@
         <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:enforceStatusBarContrast">false</item>
     </style>
+    <!-- Weather (built in from Skies Weather). -->
+    <style name="Theme.Vitro.Weather" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/weather_sky</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <color name="weather_sky">#3E83DE</color>
+    <color name="weather_icon_bg">#2E9BF0</color>
 </resources>

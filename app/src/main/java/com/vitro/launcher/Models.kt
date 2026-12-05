@@ -27,6 +27,7 @@ enum class WidgetType(val title: String, val description: String, val sizes: Lis
     DIGITAL("Date & Time", "A large, simple view of the time and date.", listOf(WidgetSize.SMALL, WidgetSize.MEDIUM)),
     BATTERY("Batteries", "Check the battery level of this device.", listOf(WidgetSize.SMALL, WidgetSize.MEDIUM)),
     SUGGESTIONS("App Suggestions", "Apps you are likely to use next.", listOf(WidgetSize.MEDIUM)),
+    WEATHER("Weather", "Current conditions and the forecast for your location.", listOf(WidgetSize.SMALL, WidgetSize.MEDIUM, WidgetSize.LARGE)),
 }
 
 enum class WidgetSize(val spanX: Int, val spanY: Int) { SMALL(2, 2), MEDIUM(4, 2), LARGE(4, 4) }

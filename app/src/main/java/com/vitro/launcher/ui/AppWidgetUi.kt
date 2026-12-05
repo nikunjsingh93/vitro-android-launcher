@@ -60,10 +60,16 @@ fun WidgetSlotView(item: HomeItem.Widget, modifier: Modifier = Modifier, live: B
             }
             else -> {
                 val w = maxWidth.value; val h = maxHeight.value
-                Box(Modifier.fillMaxSize().clip(shape)) {
+                val filter = appWidgetFilter()
+                Box(Modifier.fillMaxSize().clip(shape).then(if (filter != null) Modifier.glass(shape) else Modifier)) {
                     AndroidView(
                         factory = { ctx -> mgr.viewFor(ctx, item.appWidgetId, info).apply { setPadding(0, 0, 0, 0) } },
-                        update = { v -> mgr.updateSize(v, w, h) },
+                        update = { v ->
+                            mgr.updateSize(v, w, h)
+                            // The filter applies to everything the widget draws, via a hardware layer.
+                            if (filter == null) v.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
+                            else v.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, android.graphics.Paint().apply { colorFilter = filter })
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                     // While jiggling, the widget itself must not react to touches.
@@ -71,6 +77,34 @@ fun WidgetSlotView(item: HomeItem.Widget, modifier: Modifier = Modifier, live: B
                 }
             }
         }
+    }
+}
+
+/**
+ * Colour filter that makes an Android widget match the Clear or Tinted icon style when Settings →
+ * Android Widgets is Match Icons: Clear turns it into translucent greys over glass, Tinted maps
+ * its brightness onto the tint colour. Null keeps the widget's own look.
+ */
+@Composable
+private fun appWidgetFilter(): android.graphics.ColorFilter? {
+    val style = LocalIconStyle.current
+    val match = LocalPrefs.current.appWidgetStyle == 1
+    val tint = tintColor()
+    return remember(style, match, tint) {
+        if (!match || style < 2) return@remember null
+        val r = 0.2126f; val g = 0.7152f; val b = 0.0722f
+        val m = if (style == 2) floatArrayOf(
+            r, g, b, 0f, 0f,
+            r, g, b, 0f, 0f,
+            r, g, b, 0f, 0f,
+            0f, 0f, 0f, 0.82f, 0f,
+        ) else floatArrayOf(
+            r * tint.red, g * tint.red, b * tint.red, 0f, 0f,
+            r * tint.green, g * tint.green, b * tint.green, 0f, 0f,
+            r * tint.blue, g * tint.blue, b * tint.blue, 0f, 0f,
+            0f, 0f, 0f, 0.9f, 0f,
+        )
+        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(m))
     }
 }
 

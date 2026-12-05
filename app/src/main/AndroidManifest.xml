@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Weather: Open-Meteo forecasts for the current (approximate) location. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
         android:name=".LauncherApp"
@@ -46,6 +50,21 @@
             <intent-filter>
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".weather.ui.WeatherActivity"
+            android:exported="true"
+            android:label="Weather"
+            android:icon="@mipmap/ic_weather"
+            android:roundIcon="@mipmap/ic_weather"
+            android:taskAffinity="com.vitro.launcher.weather"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Vitro.Weather">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 

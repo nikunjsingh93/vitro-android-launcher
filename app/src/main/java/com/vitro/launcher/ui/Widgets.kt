@@ -155,6 +155,7 @@ fun WidgetView(type: WidgetType, size: WidgetSize, modifier: Modifier = Modifier
                 WidgetType.DIGITAL -> DigitalWidget(size, unit)
                 WidgetType.BATTERY -> BatteryWidget(size, unit)
                 WidgetType.SUGGESTIONS -> SuggestionsWidget(unit, onLaunchSuggestion)
+                WidgetType.WEATHER -> WeatherWidget(size, unit, interactive = onLaunchSuggestion != null)
             }
           }
         }

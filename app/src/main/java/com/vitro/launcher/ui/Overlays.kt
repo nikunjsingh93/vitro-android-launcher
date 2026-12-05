@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.spring
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -484,10 +486,16 @@ fun WidgetGallery(m: HomeMetrics) {
                 }.sortedBy { it.first.lowercase() }
             }
         }
+        // Pulling the grabber/header down drags the sheet; far or fast enough closes it.
+        val pull = remember { androidx.compose.animation.core.Animatable(0f) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val closeAt = with(androidx.compose.ui.platform.LocalDensity.current) { 120.dp.toPx() }
+        val tracker = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { state.widgetGallery = false } }) {
             BoxWithConstraints(
                 Modifier
                     .align(Alignment.BottomCenter)
+                    .offset { androidx.compose.ui.unit.IntOffset(0, pull.value.toInt()) }
                     .widthIn(max = 760.dp)
                     .fillMaxWidth()
                     .fillMaxHeight(0.88f)
@@ -497,7 +505,24 @@ fun WidgetGallery(m: HomeMetrics) {
                 val pad = 22.dp
                 val gap = 14.dp
                 val inner = maxWidth - pad * 2
-                Column(Modifier.fillMaxSize().padding(top = 10.dp)) {
+                Column(Modifier.fillMaxSize()) {
+                  Column(
+                    Modifier.fillMaxWidth().pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragStart = { tracker.resetTracking() },
+                            onDragEnd = {
+                                val v = tracker.calculateVelocity().y
+                                if (pull.value > closeAt || v > 1500f) state.widgetGallery = false
+                                else scope.launch { pull.animateTo(0f, spring(0.8f, 500f)) }
+                            },
+                            onDragCancel = { scope.launch { pull.animateTo(0f) } },
+                        ) { ch, dy ->
+                            ch.consume()
+                            tracker.addPosition(ch.uptimeMillis, ch.position)
+                            scope.launch { pull.snapTo((pull.value + dy).coerceAtLeast(0f)) }
+                        }
+                    }.padding(top = 10.dp, bottom = 2.dp),
+                  ) {
                     // Grabber + header
                     Box(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 5.dp).background(Color(0x66FFFFFF), CircleShape))
                     Spacer(Modifier.height(10.dp))
@@ -508,6 +533,7 @@ fun WidgetGallery(m: HomeMetrics) {
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Default.Close, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp)) }
                     }
+                  }
                     LazyColumn(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 40.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                     ) {

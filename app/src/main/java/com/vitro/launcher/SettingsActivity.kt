@@ -179,8 +179,10 @@ class SettingsActivity : ComponentActivity() {
                     }
                     Divider()
                     ToggleCell("Dark Dock & Folders", prefs.darkGlass) { prefs.darkGlass = it }
+                    Divider()
+                    SegmentedCell("Android Widgets", listOf("Own Look", "Match Icons"), prefs.appWidgetStyle) { prefs.appWidgetStyle = it }
                 }
-                Footer("Liquid Glass bends and reflects the wallpaper like iOS 26 (needs Android 13 or later; older versions use Frosted). Auto icons turn dark with dark appearance; Clear and Tinted icons sit on glass. Tinted uses the wallpaper's colour or one you pick.")
+                Footer("Liquid Glass bends and reflects the wallpaper like iOS 26 (needs Android 13 or later; older versions use Frosted). Auto icons turn dark with dark appearance; Clear and Tinted icons sit on glass. Tinted uses the wallpaper's colour or one you pick. Built-in widgets always follow the icon style; Android widgets from other apps keep their own look unless you choose Match Icons (Clear and Tinted only).")
 
                 Header("Wallpaper")
                 Section {
