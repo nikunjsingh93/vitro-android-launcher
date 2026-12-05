@@ -1,0 +1,439 @@
+package com.vitro.launcher
+
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherActivityInfo
+import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.UserHandle
+import android.os.UserManager
+import android.provider.Settings
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.math.sin
+
+class AppRepository(private val ctx: Context) {
+    private val launcherApps = ctx.getSystemService(LauncherApps::class.java)
+    private val userManager = ctx.getSystemService(UserManager::class.java)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private val _apps = MutableStateFlow<List<AppInfo>>(emptyList())
+    val apps: StateFlow<List<AppInfo>> = _apps
+    @Volatile var byKey: Map<String, AppInfo> = emptyMap(); private set
+    private val infos = HashMap<String, LauncherActivityInfo>()
+
+    private val iconCache = LruCache<String, ImageBitmap>(400)
+    private var reloadJob: Job? = null
+
+    init {
+        launcherApps.registerCallback(object : LauncherApps.Callback() {
+            override fun onPackageRemoved(p: String, u: UserHandle) = scheduleReload(p)
+            override fun onPackageAdded(p: String, u: UserHandle) = scheduleReload(p)
+            override fun onPackageChanged(p: String, u: UserHandle) = scheduleReload(p)
+            override fun onPackagesAvailable(p: Array<out String>, u: UserHandle, r: Boolean) = scheduleReload(*p)
+            override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = scheduleReload(*p)
+        }, Handler(Looper.getMainLooper()))
+        scheduleReload()
+    }
+
+    private fun scheduleReload(vararg changed: String) {
+        changed.forEach { pkg -> iconCache.snapshot().keys.filter { it.startsWith("$pkg/") }.forEach { iconCache.remove(it) } }
+        reloadJob?.cancel()
+        reloadJob = scope.launch {
+            delay(if (_apps.value.isEmpty()) 0 else 250)
+            val list = withContext(Dispatchers.IO) { loadApps() }
+            byKey = list.associateBy { it.key }
+            _apps.value = list
+        }
+    }
+
+    private fun loadApps(): List<AppInfo> {
+        val me = Process.myUserHandle()
+        val out = ArrayList<AppInfo>()
+        synchronized(infos) { infos.clear() }
+        for (user in userManager.userProfiles) {
+            val serial = userManager.getSerialNumberForUser(user)
+            val list = runCatching { launcherApps.getActivityList(null, user) }.getOrDefault(emptyList())
+            for (info in list) {
+                if (info.componentName.packageName == ctx.packageName && info.name.endsWith("MainActivity")) continue
+                val key = "${info.componentName.flattenToShortString()}#$serial"
+                val ai = info.applicationInfo
+                synchronized(infos) { infos[key] = info }
+                out += AppInfo(
+                    key = key,
+                    label = info.label?.toString()?.trim().orEmpty().ifEmpty { info.componentName.packageName },
+                    component = info.componentName,
+                    user = user,
+                    isWorkProfile = user != me,
+                    installTime = info.firstInstallTime,
+                    category = ai.category,
+                    isSystem = (ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0,
+                )
+            }
+        }
+        return out.sortedBy { it.label.lowercase() }
+    }
+
+    /** [style]: 0 light (normal), 1 dark, 2 glyph (white, for clear and tinted icons). */
+    fun cachedIcon(key: String, style: Int = 0): ImageBitmap? = iconCache.get(cacheKey(key, style))
+
+    private fun cacheKey(key: String, style: Int) = if (style == 0) key else "$key|$style"
+
+    suspend fun icon(key: String, style: Int = 0): ImageBitmap? {
+        val ck = cacheKey(key, style)
+        iconCache.get(ck)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val info = synchronized(infos) { infos[key] } ?: return@withContext null
+            val d = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
+            var bmp = when (style) {
+                1 -> IconFactory.renderDark(d, ICON_PX)
+                2 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = false)
+                3 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = true)
+                else -> IconFactory.render(d, ICON_PX)
+            }
+            if (info.user != Process.myUserHandle()) {
+                val badged = ctx.packageManager.getUserBadgedIcon(BitmapDrawable(ctx.resources, bmp), info.user)
+                bmp = IconFactory.drawableToBitmap(badged, ICON_PX)
+            }
+            bmp.asImageBitmap().also { iconCache.put(ck, it) }
+        }
+    }
+
+    // ---- actions ----
+
+    fun launch(app: AppInfo, bounds: Rect?, opts: Bundle?): Boolean = try {
+        launcherApps.startMainActivity(app.component, app.user, bounds, opts); true
+    } catch (e: Exception) {
+        false
+    }
+
+    fun openAppInfo(app: AppInfo) {
+        runCatching { launcherApps.startAppDetailsActivity(app.component, app.user, null, null) }
+    }
+
+    fun uninstall(app: AppInfo) {
+        try {
+            ctx.startActivity(
+                Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))
+                    .putExtra(Intent.EXTRA_USER, app.user)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: ActivityNotFoundException) {
+            ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    fun canUninstall(app: AppInfo) = !app.isSystem
+
+    fun shortcuts(app: AppInfo): List<ShortcutInfo> {
+        if (!runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) return emptyList()
+        val q = LauncherApps.ShortcutQuery()
+            .setPackage(app.packageName)
+            .setActivity(app.component)
+            .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
+        return runCatching { launcherApps.getShortcuts(q, app.user) }.getOrNull().orEmpty()
+            .filter { it.isEnabled }
+            .sortedWith(compareBy({ !it.isDeclaredInManifest }, { it.rank }))
+            .take(4)
+    }
+
+    fun shortcutIcon(s: ShortcutInfo): ImageBitmap? = runCatching {
+        launcherApps.getShortcutIconDrawable(s, ctx.resources.displayMetrics.densityDpi)
+            ?.let { IconFactory.drawableToBitmap(it, 96).asImageBitmap() }
+    }.getOrNull()
+
+    fun startShortcut(s: ShortcutInfo, bounds: Rect?) {
+        runCatching { launcherApps.startShortcut(s, bounds, null) }
+    }
+
+    /** Resolves the app that handles an intent to one of our keys, for default dock apps. */
+    fun keyForIntent(intent: Intent): String? {
+        val ri = ctx.packageManager.resolveActivity(intent, 0) ?: return null
+        val pkg = ri.activityInfo?.packageName ?: return null
+        if (pkg == "android") return null
+        return _apps.value.firstOrNull { it.packageName == pkg && !it.isWorkProfile }?.key
+    }
+
+    companion object { const val ICON_PX = 192 }
+}
+
+object IconFactory {
+    private val pathCache = HashMap<Float, Path>()
+
+    /** Superellipse (n≈5) — close to the continuous-corner "squircle" used by iOS icons. */
+    fun squircle(size: Float): Path = synchronized(pathCache) { pathCache.getOrPut(size) {
+        val p = Path()
+        val r = size / 2f
+        val n = 5.0
+        val steps = 128
+        for (i in 0..steps) {
+            val t = 2 * Math.PI * i / steps
+            val c = cos(t); val s = sin(t)
+            val x = r + r * sign(c) * abs(c).pow(2 / n)
+            val y = r + r * sign(s) * abs(s).pow(2 / n)
+            if (i == 0) p.moveTo(x.toFloat(), y.toFloat()) else p.lineTo(x.toFloat(), y.toFloat())
+        }
+        p.close()
+        p
+    } }
+
+    fun drawableToBitmap(d: Drawable, size: Int): Bitmap {
+        val b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        d.setBounds(0, 0, size, size)
+        d.draw(c)
+        return b
+    }
+
+    fun render(d: Drawable, size: Int): Bitmap {
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        if (d is AdaptiveIconDrawable) {
+            // Show the full 72dp visible area of the 108dp adaptive canvas, edge to edge.
+            val ext = size / 4
+            d.background?.let { it.setBounds(-ext, -ext, size + ext, size + ext); it.draw(c) }
+                ?: c.drawColor(Color.WHITE)
+            d.foreground?.let { it.setBounds(-ext, -ext, size + ext, size + ext); it.draw(c) }
+        } else {
+            val raw = drawableToBitmap(d, size)
+            if (isFullBleed(raw)) {
+                val inset = -(size * 0.04f).toInt()
+                c.drawBitmap(raw, null, Rect(inset, inset, size - inset, size - inset), Paint(Paint.FILTER_BITMAP_FLAG))
+            } else {
+                c.drawColor(Color.WHITE)
+                val pad = (size * 0.16f).toInt()
+                c.drawBitmap(raw, null, Rect(pad, pad, size - pad, size - pad), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            }
+        }
+        // Mask to the squircle with an antialiased edge.
+        val mask = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        Canvas(mask).drawPath(squircle(size.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK })
+        c.drawBitmap(mask, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        mask.recycle()
+        return out
+    }
+
+    private fun maskSquircle(out: Bitmap) {
+        val size = out.width
+        val mask = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        Canvas(mask).drawPath(squircle(size.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK })
+        Canvas(out).drawBitmap(mask, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        mask.recycle()
+    }
+
+    /** iOS 18+ dark icon: the app's artwork on a near-black squircle. */
+    fun renderDark(d: Drawable, size: Int): Bitmap {
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.drawPaint(Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, 0f, size.toFloat(), 0xFF3A3A3C.toInt(), 0xFF141416.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        })
+        val ext = size / 4
+        if (d is AdaptiveIconDrawable) {
+            val fg = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            d.foreground?.let { it.setBounds(-ext, -ext, size + ext, size + ext); it.draw(Canvas(fg)) }
+            // Some foregrounds carry their own white card (e.g. Maps): drop it so the art sits on dark.
+            plateAt(fg)?.let { removePlate(fg, it) }
+            removeInnerPlate(fg)
+            if (meanLum(fg) < 0.16f) {
+                // A black glyph would vanish on the dark plate: show the normal icon, dimmed.
+                val full = render(d, size)
+                c.drawBitmap(full, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                    colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setScale(0.8f, 0.8f, 0.8f, 1f) })
+                })
+            } else c.drawBitmap(fg, 0f, 0f, null)
+        } else {
+            val raw = drawableToBitmap(d, size)
+            if (isFullBleed(raw)) {
+                // Opaque square artwork: swap a light plate for the dark one, keep the artwork.
+                c.drawBitmap(darkenPlate(raw), 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+            } else {
+                val pad = (size * 0.16f).toInt()
+                c.drawBitmap(raw, null, Rect(pad, pad, size - pad, size - pad), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            }
+        }
+        maskSquircle(out)
+        return out
+    }
+
+    /**
+     * Replaces the flat light background of a square icon with the dark gradient, so only the
+     * artwork remains (pixels close to the corner colour become transparent). Coloured plates are
+     * just dimmed.
+     */
+    private fun darkenPlate(raw: Bitmap): Bitmap {
+        val s = raw.width
+        val bg = raw.getPixel((s * 0.12f).toInt(), (s * 0.12f).toInt())
+        val lum = (0.2126f * ((bg shr 16) and 255) + 0.7152f * ((bg shr 8) and 255) + 0.0722f * (bg and 255)) / 255f
+        val out = raw.copy(Bitmap.Config.ARGB_8888, true)
+        val at = plateAt(out)
+        if (at != null) { removePlate(out, at); return out }
+        if (lum >= 0.72f) { removePlate(out); return out }
+        val px = IntArray(s * s)
+        out.getPixels(px, 0, s, 0, 0, s, s)
+        for (i in px.indices) {
+            val p = px[i]
+            px[i] = (p and 0xFF000000.toInt()) or ((((p shr 16) and 255) * 0.75f).toInt() shl 16) or
+                ((((p shr 8) and 255) * 0.75f).toInt() shl 8) or ((p and 255) * 0.75f).toInt()
+        }
+        out.setPixels(px, 0, s, 0, 0, s, s)
+        return out
+    }
+
+    /** Mean luminance of the opaque pixels. */
+    private fun meanLum(b: Bitmap): Float {
+        val s = b.width
+        val px = IntArray(s * s)
+        b.getPixels(px, 0, s, 0, 0, s, s)
+        var sum = 0f; var n = 0
+        for (p in px) if ((p ushr 24) > 128) {
+            sum += (0.2126f * ((p shr 16) and 255) + 0.7152f * ((p shr 8) and 255) + 0.0722f * (p and 255)) / 255f; n++
+        }
+        return if (n == 0) 1f else sum / n
+    }
+
+    /** Where a plate can be sampled clear of the artwork, if the icon has one. */
+    private fun plateAt(b: Bitmap): Float? = listOf(0.12f, 0.07f, 0.17f).firstOrNull { uniformAt(b, it) }
+
+    /**
+     * True when the four points [at] in from the corners are opaque and look like one plate:
+     * the same colour, or a gradient of one hue (e.g. a blue-to-cyan tile).
+     */
+    private fun uniformAt(b: Bitmap, at: Float): Boolean {
+        val s = b.width
+        val pts = listOf(at to at, 1 - at to at, at to 1 - at, 1 - at to 1 - at).map { (x, y) -> b.getPixel((s * x).toInt(), (s * y).toInt()) }
+        if (pts.any { (it ushr 24) < 230 }) return false
+        val c0 = pts[0]
+        if (pts.all { p -> kotlin.math.abs(((p shr 16) and 255) - ((c0 shr 16) and 255)) + kotlin.math.abs(((p shr 8) and 255) - ((c0 shr 8) and 255)) + kotlin.math.abs((p and 255) - (c0 and 255)) < 36 }) return true
+        val hsv = pts.map { FloatArray(3).also { h -> Color.colorToHSV(it, h) } }
+        if (hsv.any { it[1] < 0.3f }) return false
+        val h0 = hsv[0][0]
+        return hsv.all { val d = kotlin.math.abs(it[0] - h0); minOf(d, 360 - d) < 44 }
+    }
+
+    /** Removes a light card that fills the middle of a foreground layer (all four inner corners the same light colour). */
+    private fun removeInnerPlate(b: Bitmap) {
+        val s = b.width
+        val pts = listOf(0.27f to 0.27f, 0.73f to 0.27f, 0.27f to 0.73f, 0.73f to 0.73f).map { (x, y) -> b.getPixel((s * x).toInt(), (s * y).toInt()) }
+        val c0 = pts[0]
+        fun lum(p: Int) = (0.2126f * ((p shr 16) and 255) + 0.7152f * ((p shr 8) and 255) + 0.0722f * (p and 255)) / 255f
+        val same = pts.all { p -> (p ushr 24) > 230 && kotlin.math.abs(((p shr 16) and 255) - ((c0 shr 16) and 255)) + kotlin.math.abs(((p shr 8) and 255) - ((c0 shr 8) and 255)) + kotlin.math.abs((p and 255) - (c0 and 255)) < 30 }
+        if (same && lum(c0) > 0.8f) removePlate(b, 0.27f)
+    }
+
+    /** Makes an opaque plate (the colour near the top-left corner) transparent, in place, leaving the artwork. */
+    private fun removePlate(b: Bitmap, at: Float = 0.12f) {
+        val s = b.width
+        val q = listOf(at to at, 1 - at to at, at to 1 - at, 1 - at to 1 - at).map { (x, y) -> b.getPixel((s * x).toInt(), (s * y).toInt()) }
+        if (q.any { (it ushr 24) < 220 }) return
+        // The plate colour at any point, interpolated from the four samples (handles gradient tiles).
+        fun ch(c: Int, sh: Int) = ((c shr sh) and 255).toFloat()
+        val px = IntArray(s * s)
+        b.getPixels(px, 0, s, 0, 0, s, s)
+        val span = (1 - 2 * at) * s
+        for (y in 0 until s) {
+            val v = ((y - at * s) / span).coerceIn(0f, 1f)
+            for (x in 0 until s) {
+                val u = ((x - at * s) / span).coerceIn(0f, 1f)
+                val i = y * s + x
+                val p = px[i]
+                var d = 0f
+                for (sh in intArrayOf(16, 8, 0)) {
+                    val top = ch(q[0], sh) * (1 - u) + ch(q[1], sh) * u
+                    val bot = ch(q[2], sh) * (1 - u) + ch(q[3], sh) * u
+                    d += kotlin.math.abs(((p shr sh) and 255) - (top * (1 - v) + bot * v))
+                }
+                val k = ((d / 765f - 0.05f) / 0.12f).coerceIn(0f, 1f)
+                px[i] = ((((p ushr 24) * k).toInt()) shl 24) or (p and 0xFFFFFF)
+            }
+        }
+        b.setPixels(px, 0, s, 0, 0, s, s)
+    }
+
+    /**
+     * iOS 26 clear/tinted icon artwork: a white glyph on transparent, alpha following the art's
+     * brightness. Uses the themed-icon monochrome layer when the app ships one.
+     */
+    fun renderGlyph(d: Drawable, size: Int, keepColor: Boolean = false): Bitmap {
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val ext = size / 4
+        var mono = false
+        if (d is AdaptiveIconDrawable) {
+            val m = if (android.os.Build.VERSION.SDK_INT >= 33) d.monochrome else null
+            val layer = m ?: d.foreground
+            mono = m != null
+            layer?.let { it.setBounds(-ext, -ext, size + ext, size + ext); it.draw(c) }
+        } else {
+            val raw = drawableToBitmap(d, size)
+            if (isFullBleed(raw)) c.drawBitmap(raw, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+            else {
+                val pad = (size * 0.16f).toInt()
+                c.drawBitmap(raw, null, Rect(pad, pad, size - pad, size - pad), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+            }
+        }
+        if (!mono) { removePlate(out); removeInnerPlate(out) }
+        val px = IntArray(size * size)
+        out.getPixels(px, 0, size, 0, 0, size, size)
+        for (i in px.indices) {
+            val p = px[i]
+            val a = p ushr 24
+            if (a == 0) continue
+            val lum = (0.2126f * ((p shr 16) and 255) + 0.7152f * ((p shr 8) and 255) + 0.0722f * (p and 255)) / 255f
+            // Dual tone: light parts of the artwork become solid white, dark parts a translucent white.
+            val t = ((lum - 0.32f) / 0.3f).coerceIn(0f, 1f)
+            val tone = 0.42f + 0.58f * t * t * (3 - 2 * t)
+            val na = if (mono) a else (a * tone).toInt().coerceIn(0, 255)
+            px[i] = if (keepColor && !mono) {
+                // iOS 26 clear (light): the artwork's colours, washed toward white.
+                val r = (255 * 0.5f + ((p shr 16) and 255) * 0.5f).toInt()
+                val g = (255 * 0.5f + ((p shr 8) and 255) * 0.5f).toInt()
+                val bl = (255 * 0.5f + (p and 255) * 0.5f).toInt()
+                (na shl 24) or (r shl 16) or (g shl 8) or bl
+            } else (na shl 24) or 0xFFFFFF
+        }
+        out.setPixels(px, 0, size, 0, 0, size, size)
+        maskSquircle(out)
+        return out
+    }
+
+    private fun isFullBleed(b: Bitmap): Boolean {
+        val s = b.width
+        val p = (s * 0.1f).toInt()
+        val pts = listOf(p to p, s - p to p, p to s - p, s - p to s - p, s / 2 to 1, 1 to s / 2)
+        return pts.all { (x, y) -> Color.alpha(b.getPixel(x.coerceIn(0, s - 1), y.coerceIn(0, s - 1))) > 220 }
+    }
+}

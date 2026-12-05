@@ -1,0 +1,219 @@
+package com.vitro.launcher.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.vitro.launcher.AppInfo
+import com.vitro.launcher.LibraryCategory
+import com.vitro.launcher.MenuTarget
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+
+@Composable
+fun AppLibraryPage(m: HomeMetrics) {
+    val state = LocalState.current
+    val prefs = LocalPrefs.current
+    val apps by state.apps.apps.collectAsState()
+    var searching by remember { mutableStateOf(false) }
+    var q by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val kb = LocalSoftwareKeyboardController.current
+    val fm = LocalFocusManager.current
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val profile = m.profile
+    val cols = when {
+        !profile.isTablet -> 2
+        profile.landscape -> 4
+        else -> 3
+    }
+    val cats = remember(apps, prefs.recents) { LibraryCategory.build(apps, prefs.suggestions()) }
+
+    LaunchedEffect(searching) { if (searching) { delay(50); runCatching { focus.requestFocus() }; kb?.show() } }
+    LaunchedEffect(state.goHomeSignal, state.searchReset) { searching = false; q = ""; fm.clearFocus() }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(top = top + 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val maxW = if (profile.isTablet) (if (profile.landscape) 860.dp else 640.dp) else 600.dp
+        Row(Modifier.widthIn(max = maxW).fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                SearchField(q, { q = it; searching = true }, "App Library", focus, onSubmit = {
+                    searchApps(apps, q).firstOrNull()?.let { state.launch(it, null) }
+                })
+                if (!searching) Box(Modifier.matchParentSizeCompat().clickableNoRipple { searching = true })
+            }
+            if (searching) {
+                Spacer(Modifier.width(12.dp))
+                Text("Cancel", color = Color.White, fontSize = 17.sp, modifier = Modifier.clickableNoRipple {
+                    searching = false; q = ""; fm.clearFocus(); kb?.hide()
+                })
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (searching) {
+            val list = if (q.isBlank()) apps else searchApps(apps, q)
+            AlphaList(list, Modifier.widthIn(max = maxW).fillMaxWidth().imePadding()) { a ->
+                fm.clearFocus(); kb?.hide()
+                state.launch(a, null)
+            }
+        } else {
+            BoxWithConstraints(Modifier.widthIn(max = maxW).fillMaxWidth()) {
+                val gap = if (profile.isTablet) 26.dp else 22.dp
+                val boxW = (maxWidth - 40.dp - gap * (cols - 1)) / cols
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = bottom + 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    cats.chunked(cols).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            row.forEach { c -> CategoryBox(c, boxW, m) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.matchParentSizeCompat() = this.then(Modifier.fillMaxWidth().height(40.dp))
+
+@Composable
+private fun CategoryBox(c: LibraryCategory, w: Dp, m: HomeMetrics) {
+    val state = LocalState.current
+    val pad = w * 0.09f
+    val gap = w * 0.08f
+    val big = (w - pad * 2 - gap) / 2
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(w).glass(RoundedCornerShape(w * 0.2f), tint = Color.White.copy(alpha = 0.16f)).padding(pad)) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                for (r in 0 until 2) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (col in 0 until 2) {
+                        val i = r * 2 + col
+                        when {
+                            i < 3 || c.allLarge || c.apps.size <= 4 -> c.apps.getOrNull(i)?.let { LibraryAppCell(it, big, m.profile.labelSize, showLabel = false) }
+                                ?: Spacer(Modifier.size(big))
+                            else -> MiniCluster(c.apps.drop(3).take(4), big) { state.openCategory = c }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            c.name, style = labelStyle(12.sp), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(w).clickableNoRipple { state.openCategory = c },
+        )
+    }
+}
+
+@Composable
+private fun MiniCluster(apps: List<AppInfo>, size: Dp, onClick: () -> Unit) {
+    val g = size * 0.1f
+    val s = (size - g) / 2
+    Column(Modifier.size(size).clickableNoRipple(onClick), verticalArrangement = Arrangement.spacedBy(g)) {
+        for (r in 0 until 2) Row(horizontalArrangement = Arrangement.spacedBy(g)) {
+            for (c in 0 until 2) apps.getOrNull(r * 2 + c)?.let { IconImage(it.key, s) } ?: Spacer(Modifier.size(s))
+        }
+    }
+}
+
+@Composable
+private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, onOpen: (AppInfo) -> Unit) {
+    val state = LocalState.current
+    val grouped = remember(apps) {
+        apps.groupBy { a -> a.label.firstOrNull()?.uppercaseChar()?.let { if (it.isLetter()) it.toString() else "#" } ?: "#" }
+            .toSortedMap(compareBy<String> { if (it == "#") "￿" else it })
+    }
+    LazyColumn(modifier.padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        grouped.forEach { (letter, list) ->
+            item(key = "h$letter") {
+                Text(letter, color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 10.dp, bottom = 6.dp))
+            }
+            item(key = "g$letter") {
+                Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp))) {
+                    list.forEachIndexed { i, a ->
+                        var pos by remember { mutableStateOf(Offset.Zero) }
+                        val density = LocalDensity.current
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { pos = it.positionInRoot() }
+                                .pointerInput(a.key) {
+                                    detectTapGestures(
+                                        onTap = { onOpen(a) },
+                                        onLongPress = {
+                                            val px = with(density) { 40.dp.toPx() }
+                                            openMenu(state, MenuTarget.App(a, null, true), Rect(pos + Offset(with(density) { 12.dp.toPx() }, with(density) { 8.dp.toPx() }), Size(px, px)))
+                                        },
+                                    )
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconImage(a.key, 40.dp)
+                            Spacer(Modifier.width(14.dp))
+                            Text(a.label, color = Color.White, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (i < list.lastIndex) Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.18f)))
+                    }
+                }
+            }
+        }
+    }
+}
