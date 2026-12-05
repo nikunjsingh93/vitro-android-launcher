@@ -126,8 +126,8 @@ fun IconImage(key: String, size: Dp, modifier: Modifier = Modifier) {
                 Image(img, null, Modifier.fillMaxSize(), alpha = 0.95f)
             }
             style == 3 -> {
-                // Tinted: dark glass squircle, glyph in the wallpaper's accent colour.
-                val accent = LocalWall.current?.accent?.let { Color(it) } ?: Color(0xFF8AB4FF)
+                // Tinted: dark glass squircle, glyph in the chosen tint (or the wallpaper's accent).
+                val accent = tintColor()
                 Box(Modifier.fillMaxSize().glass(SquircleShape, tint = Color(0x8C000000), frost = 0.6f, dark = true))
                 Image(img, null, Modifier.fillMaxSize(), colorFilter = ColorFilter.tint(accent, BlendMode.SrcIn))
             }

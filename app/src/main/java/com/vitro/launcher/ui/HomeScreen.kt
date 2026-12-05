@@ -396,18 +396,25 @@ private fun HomePage(index: Int, m: HomeMetrics) {
                 if (state.editMode) return@pointerInput
                 var total = 0f
                 var fired = false
+                var shadeOnLift = false
                 // Gesture actions: 1 = Search, 2 = Notifications (see Prefs.swipeDown / swipeUp).
+                // Search opens mid-swipe like iOS. The notification shade opens once the finger
+                // lifts: expanding it while this window still received the touch stream made the
+                // shade's contents jitter.
                 fun run(action: Int) {
                     when (action) {
                         1 -> state.spotlight = true
-                        2 -> Gestures.expandNotifications(ctx)
+                        2 -> shadeOnLift = true
                     }
                 }
                 detectVerticalDragGestures(
-                    onDragStart = { total = 0f; fired = false },
+                    onDragStart = { total = 0f; fired = false; shadeOnLift = false },
+                    onDragEnd = { if (shadeOnLift) Gestures.expandNotifications(ctx); shadeOnLift = false },
+                    onDragCancel = { shadeOnLift = false },
                     onVerticalDrag = { ch, dy ->
                         total += dy
-                        if (fired || state.spotlight || state.drag != null) return@detectVerticalDragGestures
+                        if (fired) { ch.consume(); return@detectVerticalDragGestures }
+                        if (state.spotlight || state.drag != null) return@detectVerticalDragGestures
                         if (total > pullPx) {
                             val a = when (prefs.swipeDown) { 0 -> 1; 1 -> 2; else -> 0 }
                             if (a != 0) { fired = true; run(a); ch.consume() }

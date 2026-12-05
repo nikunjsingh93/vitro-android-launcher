@@ -16,6 +16,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import com.vitro.launcher.ui.tintColorOf
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,6 +166,7 @@ class SettingsActivity : ComponentActivity() {
                     SegmentedCell("Material", listOf("Liquid Glass", "Frosted"), prefs.glassStyle) { prefs.glassStyle = it }
                     Divider()
                     SegmentedCell("Icon Style", listOf("Auto", "Light", "Dark", "Clear", "Tinted"), prefs.iconStyle) { prefs.iconStyle = it }
+                    if (prefs.iconStyle == 4) TintPicker(prefs)
                     Divider()
                     val presets = listOf(85, 100, 115)
                     SegmentedCell("Icon Size", listOf("Small", "Default", "Large"), presets.indexOf(prefs.iconScale)) { prefs.iconScale = presets[it] }
@@ -175,7 +180,7 @@ class SettingsActivity : ComponentActivity() {
                     Divider()
                     ToggleCell("Dark Dock & Folders", prefs.darkGlass) { prefs.darkGlass = it }
                 }
-                Footer("Liquid Glass bends and reflects the wallpaper like iOS 26 (needs Android 13 or later; older versions use Frosted). Auto icons turn dark with dark appearance; Clear and Tinted icons sit on glass.")
+                Footer("Liquid Glass bends and reflects the wallpaper like iOS 26 (needs Android 13 or later; older versions use Frosted). Auto icons turn dark with dark appearance; Clear and Tinted icons sit on glass. Tinted uses the wallpaper's colour or one you pick.")
 
                 Header("Wallpaper")
                 Section {
@@ -286,6 +291,75 @@ private object Pal {
     val sep get() = if (dark) Color(0x5C545458) else Color(0x4D3C3C43)
     val fill get() = if (dark) Color(0xFF2C2C2E) else Color(0xFFEEEEF0)
     val blue get() = if (dark) IOS.Blue else IOS.BlueLight
+}
+
+/**
+ * Tint colour for Tinted icons and widgets: "Wallpaper" (automatic accent), preset swatches,
+ * a hue spectrum and a tone strip (white .. pure colour .. dark). Drag or tap either strip.
+ */
+@Composable
+private fun TintPicker(prefs: Prefs) {
+    val auto = prefs.tintHue < 0
+    val hue = if (auto) 210 else prefs.tintHue
+    val current = tintColorOf(hue, prefs.tintTone)
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Tint Color", fontSize = 15.sp, color = Pal.secondary, modifier = Modifier.weight(1f))
+            Box(Modifier.size(22.dp).clip(CircleShape).background(if (auto) Pal.fill else current).border(1.dp, Pal.sep, CircleShape))
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.height(30.dp).clip(CircleShape).background(if (auto) Pal.blue else Pal.fill)
+                    .clickable { prefs.tintHue = -1 }.padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Wallpaper", fontSize = 14.sp, color = if (auto) Color.White else Pal.text, fontWeight = FontWeight.Medium) }
+            for (h in listOf(0, 25, 45, 60, 95, 140, 175, 200, 225, 260, 285, 320)) {
+                val on = !auto && prefs.tintHue == h && prefs.tintTone == 50
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape).background(tintColorOf(h, 50))
+                        .border(if (on) 3.dp else 0.dp, if (on) Pal.text else Color.Transparent, CircleShape)
+                        .clickable { prefs.tintHue = h; prefs.tintTone = 50 },
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        // Hue spectrum.
+        GradientStrip(
+            colors = (0..360 step 30).map { Color.hsv((it % 360).toFloat(), 1f, 1f) },
+            fraction = hue / 359f,
+            onPick = { f -> prefs.tintHue = (f * 359).roundToInt() },
+        )
+        Spacer(Modifier.height(12.dp))
+        // Tone: white -> pure -> dark.
+        GradientStrip(
+            colors = listOf(tintColorOf(hue, 0), tintColorOf(hue, 50), tintColorOf(hue, 100)),
+            fraction = prefs.tintTone / 100f,
+            onPick = { f -> prefs.tintTone = (f * 100).roundToInt(); if (auto) prefs.tintHue = hue },
+        )
+    }
+}
+
+@Composable
+private fun GradientStrip(colors: List<Color>, fraction: Float, onPick: (Float) -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(30.dp)) {
+        val w = constraints.maxWidth.toFloat()
+        val pick: (Float) -> Unit = { x -> onPick((x / w).coerceIn(0f, 1f)) }
+        Box(
+            Modifier.fillMaxSize().clip(CircleShape)
+                .background(androidx.compose.ui.graphics.Brush.horizontalGradient(colors))
+                .border(1.dp, Pal.sep, CircleShape)
+                .pointerInput(w) { detectTapGestures { pick(it.x) } }
+                .pointerInput(w) {
+                    detectHorizontalDragGestures(onDragStart = { pick(it.x) }) { ch, _ -> ch.consume(); pick(ch.position.x) }
+                },
+        )
+        val knob = 26.dp
+        Box(
+            Modifier.offset(x = (maxWidth - knob) * fraction.coerceIn(0f, 1f), y = 2.dp).size(knob)
+                .shadow(3.dp, CircleShape).background(Color.White, CircleShape),
+        )
+    }
 }
 
 /** A title with an iOS segmented control under it. */

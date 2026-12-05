@@ -181,3 +181,19 @@ fun Activity.setWindowBlur(radius: Int) {
 fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = composed {
     this.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onClick)
 }
+
+/** Colour for a user-picked tint: [hue] in degrees, [tone] 0 (white) .. 50 (pure) .. 100 (dark). */
+fun tintColorOf(hue: Int, tone: Int): Color {
+    val base = Color.hsv(hue.coerceIn(0, 359).toFloat(), 1f, 1f)
+    val t = tone.coerceIn(0, 100) / 100f
+    return if (t <= 0.5f) androidx.compose.ui.graphics.lerp(Color.White, base, t * 2f)
+    else androidx.compose.ui.graphics.lerp(base, Color.Black, (t - 0.5f) * 2f * 0.8f)
+}
+
+/** The colour Tinted icons and widgets use: the user's pick, else the wallpaper's accent. */
+@androidx.compose.runtime.Composable
+fun tintColor(): Color {
+    val p = LocalPrefs.current
+    if (p.tintHue >= 0) return tintColorOf(p.tintHue, p.tintTone)
+    return LocalWall.current?.accent?.let { Color(it) } ?: Color(0xFF8AB4FF)
+}

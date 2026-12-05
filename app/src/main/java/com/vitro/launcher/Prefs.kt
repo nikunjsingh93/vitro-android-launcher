@@ -66,6 +66,14 @@ class Prefs(context: Context) {
     private val _iconStyle = int("iconStyle", 0)
     var iconStyle: Int get() = _iconStyle.value; set(v) { _iconStyle.value = v; sp.edit().putInt("iconStyle", v).apply() }
 
+    /** Tinted icon colour: hue in degrees 0..359, or -1 to use the wallpaper's accent. */
+    private val _tintHue = int("tintHue", -1)
+    var tintHue: Int get() = _tintHue.value; set(v) { _tintHue.value = v; sp.edit().putInt("tintHue", v).apply() }
+
+    /** Tinted icon tone 0..100: 0 = white, 50 = pure colour, 100 = darkest. */
+    private val _tintTone = int("tintTone", 50)
+    var tintTone: Int get() = _tintTone.value; set(v) { _tintTone.value = v; sp.edit().putInt("tintTone", v).apply() }
+
     /** Dims the wallpaper in dark appearance, like iOS. */
     private val _dimWall = bool("dimWall", true)
     var dimWallpaper: Boolean get() = _dimWall.value; set(v) { _dimWall.value = v; sp.edit().putBoolean("dimWall", v).apply() }

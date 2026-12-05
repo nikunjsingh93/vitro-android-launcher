@@ -122,7 +122,7 @@ val LocalWidgetPal = compositionLocalOf { WidgetPal(0, Color.Black, IOS.Gray, IO
 @Composable
 fun rememberWidgetPal(): WidgetPal {
     val style = LocalIconStyle.current
-    val accent = LocalWall.current?.accent?.let { Color(it) } ?: Color(0xFF8AB4FF)
+    val accent = tintColor()
     return remember(style, accent) {
         when (style) {
             1 -> WidgetPal(1, Color.White, Color(0xFF8E8E93), IOS.Red)

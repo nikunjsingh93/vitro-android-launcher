@@ -14,6 +14,12 @@ before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- Tinted icons: custom tint colour (Settings → Glass & Icons, shown when Icon Style = Tinted):
+  "Wallpaper" (automatic), preset swatches, hue spectrum and tone strip. Stored as
+  `Prefs.tintHue` (-1 = wallpaper) and `Prefs.tintTone`; `tintColor()` in `ui/Theme.kt`.
+- Swipe-for-notifications now opens the shade when the finger lifts (it used to open mid-swipe)
+  and ignores repeat calls within 800 ms. Opening mid-swipe was the likely cause of the shade
+  contents jittering.
 - Renamed the project from "Haven" to "Vitro Launcher" (`com.vitro.launcher`).
 - Animations setting (System / On / Off) in Settings → Motion; System follows Android's
   animator duration scale. Off disables Compose animations and window transitions.
@@ -62,6 +68,16 @@ Done on the tablet with `adb` and screenshots (release build):
 - Animations: with Android animations off on the device, Home was fully shown 250 ms after
   pressing Home (no zoom).
 
+Second session pass (same day):
+
+- Tint picker shows under Icon Style when Tinted; choosing pink turned the home icons and dock pink.
+  Settings were then put back to Auto / Wallpaper.
+- Swipe down with Notifications selected opens the shade after release (screenshot). The jitter
+  itself was not captured (no video frame tool available); the user should confirm.
+- Installed and launched on a Samsung S26 Ultra (SM-S948U1, 1080×2340): phone layout renders
+  (4 columns, 4-icon dock). Icons there looked monochrome, possibly from One UI themed icons
+  (not investigated).
+
 Not verified on device:
 
 - Swipe Down = Notifications and Swipe Up options (code built, not exercised).
@@ -71,10 +87,11 @@ Not verified on device:
 
 ## Next Steps
 
-1. Exercise the Gestures settings on a device (Notifications shade, Swipe Up → Search).
-2. Consider drag-to-reorder in the Today view edit mode.
-3. Add a release keystore (kept outside the repo) and signing config via environment variables.
-4. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).
+1. Confirm with the user that the notification shade no longer jitters on swipe down.
+2. Check why icons look monochrome on the S26 Ultra (One UI themed icons vs. our dark render).
+3. Consider drag-to-reorder in the Today view edit mode.
+4. Add a release keystore (kept outside the repo) and signing config via environment variables.
+5. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).
 
 ## Additional Context
 
