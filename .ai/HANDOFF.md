@@ -7,7 +7,7 @@
 
 ## Current State
 
-Version 1.2 (versionCode 3). The release APK builds cleanly and is installed and set as the
+Version 1.3 (versionCode 4). The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
