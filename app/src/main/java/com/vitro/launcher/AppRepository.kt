@@ -514,8 +514,8 @@ object IconFactory {
      * plate. The tile's rim is faded out so it does not show as a white outline, and
      * low-contrast shading (theme "lighting") is ignored. The difference is the largest of the
      * three channels, so saturated colours on a white tile (Chrome's yellow) count fully.
-     * [mode]: [GLYPH_TWO_TONE] makes parts lighter than the plate solid white and darker parts
-     * translucent (art that is light on a dark inside); [GLYPH_MEAN] measures the mean channel
+     * [mode]: [GLYPH_TWO_TONE] makes light art enclosed by dark art solid white and the dark art
+     * translucent (TCL's Settings gear); [GLYPH_MEAN] measures the mean channel
      * difference instead, so colours of different brightness get different opacities;
      * [GLYPH_SHADED] makes the darkest art translucent and its lighter detail solid, so a big dark
      * shape keeps its inner detail. Writes into [out].
@@ -539,39 +539,60 @@ object IconFactory {
         val q = listOf(patch(at, at), patch(1 - at, at), patch(at, 1 - at), patch(1 - at, 1 - at))
         val span = (1 - 2 * at) * s
         val d = FloatArray(s * s)
-        val pos = FloatArray(s * s)
         val lum = FloatArray(s * s); val plum = FloatArray(s * s)
         for (y in 0 until s) {
             val v = ((y - at * s) / span).coerceIn(0f, 1f)
             for (x in 0 until s) {
                 val u = ((x - at * s) / span).coerceIn(0f, 1f)
                 val p = px[y * s + x]
-                var dm = 0f; var pm = 0f; var sum = 0f; var l = 0f; var pl = 0f
+                var dm = 0f; var sum = 0f; var l = 0f; var pl = 0f
                 for (ch in 0..2) {
                     val plate = (q[0][ch] * (1 - u) + q[1][ch] * u) * (1 - v) + (q[2][ch] * (1 - u) + q[3][ch] * u) * v
                     val c = (p shr (16 - 8 * ch)) and 255
                     val diff = c - plate
-                    dm = maxOf(dm, abs(diff)); pm = maxOf(pm, diff); sum += abs(diff)
+                    dm = maxOf(dm, abs(diff)); sum += abs(diff)
                     val w = LUM_W[ch]; l += w * c; pl += w * plate
                 }
                 d[y * s + x] = if (mode == GLYPH_MEAN) sum / 765f else dm / 255f
                 lum[y * s + x] = l / 255f; plum[y * s + x] = pl / 255f
-                pos[y * s + x] = pm / 255f
             }
         }
         // Normalise by the strongest contrast inside the tile, so faint and bold themes both reach white.
         val inner = d.indices.filter { m[it] > 0.9f }.map { d[it] }.sorted()
         val mx = maxOf(if (inner.isEmpty()) 1f else inner[(inner.size * 0.99f).toInt().coerceAtMost(inner.size - 1)], 0.12f)
-        val pmx = if (twoTone) maxOf(d.indices.filter { m[it] > 0.9f }.map { pos[it] }.sorted().let { it[(it.size * 0.99f).toInt().coerceAtMost(it.size - 1)] }, 0.08f) else 0f
+        // GLYPH_TWO_TONE: the plate is what is reachable from the tile edge without crossing dark
+        // art; everything it encloses is light art (solid) or dark art (translucent). Brightness
+        // alone fails here because the theme lights the tile from the top, so the gear's lower
+        // teeth are no lighter than the plate next to them.
+        var plateArea: BooleanArray? = null
+        var cut = 0f
+        if (twoTone) {
+            val ins = lum.indices.filter { (px[it] ushr 24) > 128 }.map { lum[it] }.sorted()
+            val darkL = if (ins.isEmpty()) 0f else ins[(ins.size * 0.05f).toInt()]
+            val plateL = q.minOf { LUM_W[0] * it[0] + LUM_W[1] * it[1] + LUM_W[2] * it[2] } / 255f
+            cut = (darkL + plateL) / 2
+            val reach = BooleanArray(s * s)
+            val queue = ArrayDeque<Int>()
+            for (i in 0 until s) for (j in intArrayOf(i, (s - 1) * s + i, i * s, i * s + s - 1)) if (!reach[j]) { reach[j] = true; queue.add(j) }
+            while (queue.isNotEmpty()) {
+                val j = queue.removeFirst(); val x = j % s; val y = j / s
+                for ((nx, ny) in arrayOf(x + 1 to y, x - 1 to y, x to y + 1, x to y - 1)) {
+                    if (nx !in 0 until s || ny !in 0 until s) continue
+                    val n = ny * s + nx
+                    if (!reach[n] && (lum[n] >= cut || (px[n] ushr 24) < 128)) { reach[n] = true; queue.add(n) }
+                }
+            }
+            plateArea = reach
+        }
         // GLYPH_SHADED: brightness of the darkest art (5th percentile of clearly-art pixels).
         val dark = if (mode != GLYPH_SHADED) 0f else d.indices
             .filter { m[it] > 0.9f && (d[it] - 0.18f * mx) / (0.6f * mx) > 0.5f }.map { lum[it] }.sorted()
             .let { if (it.isEmpty()) 0f else it[(it.size * 0.05f).toInt()] }
         for (i in px.indices) {
-            if (twoTone) {
-                val dark = ((d[i] - 0.45f * mx) / (0.3f * mx)).coerceIn(0f, 1f) * 0.45f
-                val light = ((pos[i] - 0.55f * pmx) / (0.3f * pmx)).coerceIn(0f, 1f)
-                val a = maxOf(dark, light) * m[i] * ((px[i] ushr 24) / 255f)
+            if (plateArea != null) {
+                val a = (if (plateArea[i]) ((cut - lum[i]) / 0.1f).coerceIn(0f, 1f) * 0.45f
+                    else ((cut + 0.06f - lum[i]) / 0.12f).coerceIn(0f, 1f).let { k -> k * 0.45f + (1 - k) }) *
+                    m[i] * ((px[i] ushr 24) / 255f)
                 px[i] = ((a * 255).toInt() shl 24) or 0xFFFFFF
                 continue
             }
