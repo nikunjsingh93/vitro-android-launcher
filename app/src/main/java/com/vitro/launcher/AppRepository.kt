@@ -120,7 +120,7 @@ class AppRepository(private val ctx: Context) {
             val d = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
             var bmp = when (style) {
                 1 -> IconFactory.renderDark(d, ICON_PX)
-                2 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = false)
+                2 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = false, lift = glyphLift(info.componentName.packageName), twoTone = info.componentName.packageName in TWO_TONE)
                 3 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = true)
                 else -> IconFactory.render(d, ICON_PX)
             }
@@ -187,7 +187,18 @@ class AppRepository(private val ctx: Context) {
         return _apps.value.firstOrNull { it.packageName == pkg && !it.isWorkProfile }?.key
     }
 
-    companion object { const val ICON_PX = 192 }
+    companion object {
+        const val ICON_PX = 192
+
+        /**
+         * Per-app scale of the Clear/Tinted tile glyph's contrast ramp (< 1 brightens faint parts).
+         * Samsung Gallery's themed tile has mid-grey petals that otherwise come out nearly black.
+         */
+        fun glyphLift(pkg: String) = if (pkg == "com.sec.android.gallery3d") 0.3f else 1f
+
+        /** Tiles whose artwork is lighter than the plate around a dark inside (TCL's Settings gear). */
+        private val TWO_TONE = setOf("com.android.settings")
+    }
 }
 
 object IconFactory {
@@ -393,7 +404,7 @@ object IconFactory {
      * iOS 26 clear/tinted icon artwork: a white glyph on transparent, alpha following the art's
      * brightness. Uses the themed-icon monochrome layer when the app ships one.
      */
-    fun renderGlyph(d: Drawable, size: Int, keepColor: Boolean = false): Bitmap {
+    fun renderGlyph(d: Drawable, size: Int, keepColor: Boolean = false, lift: Float = 1f, twoTone: Boolean = false): Bitmap {
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         val ext = size / 4
@@ -406,7 +417,7 @@ object IconFactory {
         } else {
             if (!keepColor) {
                 val r = drawableToBitmap(d, size)
-                if (isTile(r)) { tileGlyph(r, out); r.recycle(); maskSquircle(out); return out }
+                if (isTile(r)) { tileGlyph(r, out, lift, twoTone); r.recycle(); maskSquircle(out); return out }
                 r.recycle()
             }
             val raw = tileOrRaw(d, size)
@@ -490,9 +501,12 @@ object IconFactory {
      * from the plate, in proportion to that difference. Cutting the plate out by colour instead
      * left dark art as flat grey with a bright, jagged fringe where its anti-aliased edge met the
      * plate. The tile's rim is faded out so it does not show as a white outline, and
-     * low-contrast shading (theme "lighting") is ignored. Writes into [out].
+     * low-contrast shading (theme "lighting") is ignored. The difference is the largest of the
+     * three channels, so saturated colours on a white tile (Chrome's yellow) count fully.
+     * [twoTone]: parts lighter than the plate become solid white and darker parts translucent,
+     * for art that is light on a dark inside. Writes into [out].
      */
-    private fun tileGlyph(raw: Bitmap, out: Bitmap) {
+    private fun tileGlyph(raw: Bitmap, out: Bitmap, lift: Float = 1f, twoTone: Boolean = false) {
         val s = raw.width
         val px = IntArray(s * s)
         raw.getPixels(px, 0, s, 0, 0, s, s)
@@ -510,24 +524,35 @@ object IconFactory {
         val q = listOf(patch(at, at), patch(1 - at, at), patch(at, 1 - at), patch(1 - at, 1 - at))
         val span = (1 - 2 * at) * s
         val d = FloatArray(s * s)
+        val pos = FloatArray(s * s)
         for (y in 0 until s) {
             val v = ((y - at * s) / span).coerceIn(0f, 1f)
             for (x in 0 until s) {
                 val u = ((x - at * s) / span).coerceIn(0f, 1f)
                 val p = px[y * s + x]
-                var sum = 0f
+                var dm = 0f; var pm = 0f
                 for (ch in 0..2) {
                     val plate = (q[0][ch] * (1 - u) + q[1][ch] * u) * (1 - v) + (q[2][ch] * (1 - u) + q[3][ch] * u) * v
-                    sum += abs(((p shr (16 - 8 * ch)) and 255) - plate)
+                    val diff = ((p shr (16 - 8 * ch)) and 255) - plate
+                    dm = maxOf(dm, abs(diff)); pm = maxOf(pm, diff)
                 }
-                d[y * s + x] = sum / 765f
+                d[y * s + x] = dm / 255f
+                pos[y * s + x] = pm / 255f
             }
         }
         // Normalise by the strongest contrast inside the tile, so faint and bold themes both reach white.
         val inner = d.indices.filter { m[it] > 0.9f }.map { d[it] }.sorted()
         val mx = maxOf(if (inner.isEmpty()) 1f else inner[(inner.size * 0.99f).toInt().coerceAtMost(inner.size - 1)], 0.12f)
+        val pmx = if (twoTone) maxOf(d.indices.filter { m[it] > 0.9f }.map { pos[it] }.sorted().let { it[(it.size * 0.99f).toInt().coerceAtMost(it.size - 1)] }, 0.08f) else 0f
         for (i in px.indices) {
-            val a = ((d[i] - 0.18f * mx) / (0.6f * mx)).coerceIn(0f, 1f) * m[i] * ((px[i] ushr 24) / 255f)
+            if (twoTone) {
+                val dark = ((d[i] - 0.45f * mx) / (0.3f * mx)).coerceIn(0f, 1f) * 0.45f
+                val light = ((pos[i] - 0.55f * pmx) / (0.3f * pmx)).coerceIn(0f, 1f)
+                val a = maxOf(dark, light) * m[i] * ((px[i] ushr 24) / 255f)
+                px[i] = ((a * 255).toInt() shl 24) or 0xFFFFFF
+                continue
+            }
+            val a = ((d[i] - 0.18f * mx) / (0.6f * mx * lift)).coerceIn(0f, 1f).let { if (lift < 1f) it.pow(0.6f) else it } * m[i] * ((px[i] ushr 24) / 255f)
             px[i] = ((a * 255).toInt() shl 24) or 0xFFFFFF
         }
         val g = Bitmap.createBitmap(px, s, s, Bitmap.Config.ARGB_8888)

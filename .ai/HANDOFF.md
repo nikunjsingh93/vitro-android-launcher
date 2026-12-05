@@ -19,6 +19,11 @@ before version control, so there is no git history before it.
   white instead of flat grey with a jagged bright fringe, and the theme tile's light rim no longer
   shows as a white edge (Facebook, Calculator, Instagram, Calendar, Visual Voicemail). Not yet
   in a release (after 1.3).
+- Tile glyph follow-ups: contrast is the largest per-channel difference (colourful TCL tiles such
+  as Chrome and Contacts now come out solid white; grey Samsung tiles are unchanged). Per-app
+  overrides in `AppRepository`: `glyphLift` brightens Samsung Gallery's grey petals;
+  `TWO_TONE` renders TCL Settings as a white gear over a translucent inside. A lift tried on
+  Samsung Phone was rejected by the user (it showed a dark seam and glow), so Phone uses the default.
 - Widget resizing: Home widget long-press menu lists the sizes it supports (checkmark on the
   current one); Today view edit mode has a size chip that cycles sizes. Android widgets get sizes
   from their resizeMode and min/max resize dimensions (`WidgetHostManager.allowsSpan`,
@@ -95,6 +100,13 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Fifth pass (same day), both devices, release build:
+
+- S26 dock: Gallery petals lighter; Phone unchanged (user confirmed "phone is good now").
+- TCL tablet: Camera, Settings, Chrome (dock/Home) and Contacts (App Library) checked on screenshots.
+  TCL Camera is a white lens disc with faint lens detail (same treatment as the Samsung Camera).
+- The user has not yet seen the Gallery and TCL results.
 
 Third pass (same day), on the S26 Ultra (Samsung icon theme active, Clear style):
 
