@@ -7,7 +7,7 @@
 
 ## Current State
 
-Version 1.3 (versionCode 4). The release APK builds cleanly and is installed and set as the
+Version 1.4 (versionCode 5), published as a GitHub release. The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
@@ -17,8 +17,8 @@ before version control, so there is no git history before it.
 - Clear/Tinted icons from icon themes (Samsung Theme Park tiles) are now built from contrast
   against the plate (`IconFactory.tileGlyph`): dark art (YouTube, YT Music, Camera lens) is solid
   white instead of flat grey with a jagged bright fringe, and the theme tile's light rim no longer
-  shows as a white edge (Facebook, Calculator, Instagram, Calendar, Visual Voicemail). Not yet
-  in a release (after 1.3).
+  shows as a white edge (Facebook, Calculator, Instagram, Calendar, Visual Voicemail). Released
+  in 1.4.
 - Tile glyph follow-ups: contrast is the largest per-channel difference (colourful TCL tiles such
   as Chrome and Contacts now come out solid white; grey Samsung tiles are unchanged). Per-app
   overrides in `AppRepository`: `glyphLift` brightens Samsung Gallery's grey petals;
@@ -140,13 +140,11 @@ Not verified on device:
 
 ## Next Steps
 
-1. Have the user check the Clear icons on the S26 (YouTube, YT Music, Camera, Facebook, ...),
-   then publish 1.4.
-2. Confirm with the user that the notification shade no longer jitters on swipe down.
-3. Have the user try resizing the Samsung Weather widget (Home and Today).
-4. Consider drag-to-reorder in the Today view edit mode.
-5. Add a release keystore (kept outside the repo) and signing config via environment variables.
-6. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).
+1. Confirm with the user that the notification shade no longer jitters on swipe down.
+2. Have the user try resizing the Samsung Weather widget (Home and Today).
+3. Consider drag-to-reorder in the Today view edit mode.
+4. Add a release keystore (kept outside the repo) and signing config via environment variables.
+5. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).
 
 ## Additional Context
 
