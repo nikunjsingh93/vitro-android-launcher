@@ -414,6 +414,51 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
         storeToday(l)
     }
 
+    // ------------------------------------------------------------------ widget sizes
+
+    class SizeOption(val label: String, val sx: Int, val sy: Int)
+
+    /** Sizes a widget can take, in menu order. Fewer than two means it cannot be resized. */
+    fun sizeOptions(w: HomeItem.Widget): List<SizeOption> {
+        if (!w.isAppWidget) return w.type.sizes.map { SizeOption(sizeName(it.spanX, it.spanY), it.spanX, it.spanY) }
+        val mgr = LauncherApp.instance.widgets
+        val info = mgr.info(w.appWidgetId) ?: return emptyList()
+        val g = gridGeo
+        val cw = g?.cellW ?: (80f * density); val ch = g?.cellH ?: (90f * density)
+        val cur = w.spanX to w.spanY
+        val cands = listOf(1 to 1, 2 to 1, 2 to 2, 4 to 1, 4 to 2, 4 to 3, 4 to 4, cur).distinct()
+            .filter { (x, y) -> x <= cols && y <= rows }
+        return cands.filter { (x, y) -> (x to y) == cur || mgr.allowsSpan(info, x, y, cw, ch, cur) }
+            .sortedWith(compareBy({ it.first * it.second }, { it.first }))
+            .map { (x, y) -> SizeOption(sizeName(x, y), x, y) }
+    }
+
+    private fun sizeName(x: Int, y: Int): String = when (x to y) {
+        1 to 1 -> "Mini"
+        2 to 1 -> "Small Wide"
+        2 to 2 -> "Small"
+        4 to 1 -> "Wide"
+        4 to 2 -> "Medium"
+        4 to 3 -> "Tall"
+        4 to 4 -> "Large"
+        else -> "$x × $y"
+    } + " ($x×$y)"
+
+    private fun resized(w: HomeItem.Widget, sx: Int, sy: Int): HomeItem.Widget =
+        if (w.isAppWidget) w.copy(sx = sx, sy = sy)
+        else w.copy(size = WidgetSize.entries.firstOrNull { it.spanX == sx && it.spanY == sy } ?: w.size)
+
+    /** Resizes a widget on the Home Screen or the Today view. */
+    fun resizeWidget(id: String, sx: Int, sy: Int) {
+        today.firstOrNull { it.id == id }?.let { w ->
+            storeToday(today.map { if (it.id == id) resized(w, sx, sy) else it })
+            return
+        }
+        val w = layout.pages.flatten().firstOrNull { it.id == id } as? HomeItem.Widget ?: return
+        layout = normalize(replaceItem(layout, id, resized(w, sx, sy)))
+        save()
+    }
+
     fun isOnHome(key: String) = key in layout.allAppKeys()
 
     // ------------------------------------------------------------------ drag & drop

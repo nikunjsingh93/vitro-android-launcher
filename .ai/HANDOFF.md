@@ -14,6 +14,20 @@ before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- Widget resizing: Home widget long-press menu lists the sizes it supports (checkmark on the
+  current one); Today view edit mode has a size chip that cycles sizes. Android widgets get sizes
+  from their resizeMode and min/max resize dimensions (`WidgetHostManager.allowsSpan`,
+  `LauncherState.sizeOptions` / `resizeWidget`).
+- Icon themes: icons from Samsung Theme Park (and similar packs) arrive as pre-shaped rounded
+  tiles in a BitmapDrawable; `IconFactory.expandTile` turns them into full squares so they no
+  longer render as an icon inside an icon.
+- Icons whose artwork is the same tone as their plate (Grain, the "Liquid Photos" web app) no
+  longer go blank in Dark/Clear/Tinted: `coverage()` detects it and falls back to a dimmed icon
+  (Dark) or a contrast-based glyph (Clear/Tinted).
+- Dock no longer disappears on home page 3+: the "hidden on Today/App Library" state captured a
+  stale App Library page index; it is now keyed on it.
+- New launcher icon: two-tone glass "V" on an indigo→violet→cyan gradient, with a monochrome
+  layer for themed icons.
 - Tinted icons: custom tint colour (Settings → Glass & Icons, shown when Icon Style = Tinted):
   "Wallpaper" (automatic), preset swatches, hue spectrum and tone strip. Stored as
   `Prefs.tintHue` (-1 = wallpaper) and `Prefs.tintTone`; `tintColor()` in `ui/Theme.kt`.
@@ -68,6 +82,16 @@ Done on the tablet with `adb` and screenshots (release build):
 - Animations: with Android animations off on the device, Home was fully shown 250 ms after
   pressing Home (no zoom).
 
+Third pass (same day), on the S26 Ultra (Samsung icon theme active, Clear style):
+
+- Home page 1 and App Library: icons render as single tiles; WhatsApp, Grain and Liquid Photos
+  show their glyphs (before: blank tiles).
+- Page 3: dock visible.
+- Calendar widget long-press → Medium (4×2) resized it; switching back to Small worked. Apps
+  pushed to the next page while it was Medium stay there (same as iOS).
+- New launcher icon: checked only as a local preview render, not on a device home screen.
+- Not tested: resizing a real Android widget (e.g. Samsung Weather) and the Today size chip.
+
 Second session pass (same day):
 
 - Tint picker shows under Icon Style when Tinted; choosing pink turned the home icons and dock pink.
@@ -88,7 +112,7 @@ Not verified on device:
 ## Next Steps
 
 1. Confirm with the user that the notification shade no longer jitters on swipe down.
-2. Check why icons look monochrome on the S26 Ultra (One UI themed icons vs. our dark render).
+2. Have the user try resizing the Samsung Weather widget (Home and Today).
 3. Consider drag-to-reorder in the Today view edit mode.
 4. Add a release keystore (kept outside the repo) and signing config via environment variables.
 5. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).

@@ -287,7 +287,7 @@ fun LauncherRoot(onOpenSettings: () -> Unit) {
 
                     // Indicator + dock hide on Today view and App Library, as on iOS. Once fully
                     // hidden they leave composition so their invisible buttons cannot catch taps.
-                    val sideHidden by remember { derivedStateOf { sideP() > 0.98f } }
+                    val sideHidden by remember(hasToday, hasLib, libIndex) { derivedStateOf { sideP() > 0.98f } }
                     if (!sideHidden) Box(
                         Modifier
                             .align(Alignment.BottomCenter)

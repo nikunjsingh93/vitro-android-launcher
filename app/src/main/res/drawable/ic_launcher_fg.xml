@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Vitro "V": two glass strokes, the left one translucent, meeting at a bright point. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M54,36 a18,18 0 1,0 0.01,0 Z M54,44 a10,10 0 1,1 -0.01,0 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M51,30h6v8h-6z M51,70h6v8h-6z M30,51h8v6h-8z M70,51h8v6h-8z" />
+    <path android:pathData="M41.5,41 L54,67"
+        android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.5" android:strokeWidth="9" android:strokeLineCap="round" />
+    <path android:pathData="M66.5,41 L54,67"
+        android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.95" android:strokeWidth="9" android:strokeLineCap="round" />
 </vector>

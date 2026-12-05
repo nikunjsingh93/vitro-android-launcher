@@ -10,6 +10,7 @@ Xiaomi HyperOS launcher. It targets 11″ and 8″ tablets and phones. Main feat
 - Today view (leftmost page) with an editable stack of widgets.
 - App Library (rightmost page) with automatic categories and search.
 - Spotlight-style search.
+- Widgets can be resized (long-press menu on Home, size chip in Today edit mode).
 - Built-in widgets (Calendar, Clock, World Clock, Date & Time, Batteries, App Suggestions) and
   real Android app widgets (AppWidgetHost).
 - "Liquid Glass" material (AGSL refraction shader, Android 13+) with a Frosted fallback/option.
@@ -106,6 +107,10 @@ run.sh, shot.sh        Build/install and screenshot helpers (POSIX sh, use ADB_S
 - Windows: R8 sometimes fails with a FileSystemException on `classes.dex` (file in use). Fix:
   `./gradlew.bat --stop`, delete `app/build/intermediates/dex/release`, rebuild. `run.sh` does
   the delete.
+- Icon themes (e.g. Samsung Theme Park) return every icon as a BitmapDrawable that is already
+  a rounded tile with transparent corners; handle via `expandTile`, not as a small logo.
+- `remember { derivedStateOf { ... } }` captures the lambda once: key it on every value the lambda
+  reads (the dock once vanished on page 3+ because of a stale App Library index).
 - Hidden Compose content must leave composition, not just go transparent: an alpha-0 Search pill
   over the Today view once caught taps meant for its Edit button.
 - `Gestures.expandNotifications` uses the hidden `StatusBarManager.expandNotificationsPanel`

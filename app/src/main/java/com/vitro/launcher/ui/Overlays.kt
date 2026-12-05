@@ -50,6 +50,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -323,6 +324,13 @@ private fun menuRows(state: LauncherState, cm: ContextMenuState): List<MenuRow> 
             rows += MenuRow("Edit Home Screen", Icons.Default.Apps) { state.enterEditMode() }
         }
         is MenuTarget.Widget -> {
+            val sizes = state.sizeOptions(t.widget)
+            if (sizes.size > 1) sizes.forEachIndexed { i, o ->
+                val on = o.sx == t.widget.spanX && o.sy == t.widget.spanY
+                rows += MenuRow(o.label, if (on) Icons.Default.Check else null, groupEnd = i == sizes.lastIndex) {
+                    state.resizeWidget(t.widget.id, o.sx, o.sy)
+                }
+            }
             rows += MenuRow("Edit Home Screen", Icons.Default.Apps) { state.enterEditMode() }
             rows += MenuRow("Remove Widget", Icons.Default.RemoveCircleOutline, destructive = true) { state.removeFromHome(t.widget.id) }
         }

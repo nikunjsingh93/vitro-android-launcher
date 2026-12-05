@@ -228,7 +228,7 @@ object IconFactory {
                 ?: c.drawColor(Color.WHITE)
             d.foreground?.let { it.setBounds(-ext, -ext, size + ext, size + ext); it.draw(c) }
         } else {
-            val raw = drawableToBitmap(d, size)
+            val raw = tileOrRaw(d, size)
             if (isFullBleed(raw)) {
                 val inset = -(size * 0.04f).toInt()
                 c.drawBitmap(raw, null, Rect(inset, inset, size - inset, size - inset), Paint(Paint.FILTER_BITMAP_FLAG))
@@ -268,7 +268,7 @@ object IconFactory {
             // Some foregrounds carry their own white card (e.g. Maps): drop it so the art sits on dark.
             plateAt(fg)?.let { removePlate(fg, it) }
             removeInnerPlate(fg)
-            if (meanLum(fg) < 0.16f) {
+            if (meanLum(fg) < 0.16f || coverage(fg) < 0.03f) {
                 // A black glyph would vanish on the dark plate: show the normal icon, dimmed.
                 val full = render(d, size)
                 c.drawBitmap(full, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply {
@@ -276,10 +276,16 @@ object IconFactory {
                 })
             } else c.drawBitmap(fg, 0f, 0f, null)
         } else {
-            val raw = drawableToBitmap(d, size)
+            val raw = tileOrRaw(d, size)
             if (isFullBleed(raw)) {
                 // Opaque square artwork: swap a light plate for the dark one, keep the artwork.
-                c.drawBitmap(darkenPlate(raw), 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                val dk = darkenPlate(raw)
+                if (coverage(dk) < 0.03f) {
+                    // The art was the same tone as its plate and went with it: show the icon, dimmed.
+                    c.drawBitmap(raw, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                        colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setScale(0.8f, 0.8f, 0.8f, 1f) })
+                    })
+                } else c.drawBitmap(dk, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
             } else {
                 val pad = (size * 0.16f).toInt()
                 c.drawBitmap(raw, null, Rect(pad, pad, size - pad, size - pad), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
@@ -398,14 +404,22 @@ object IconFactory {
             mono = m != null
             layer?.let { it.setBounds(-ext, -ext, size + ext, size + ext); it.draw(c) }
         } else {
-            val raw = drawableToBitmap(d, size)
+            val raw = tileOrRaw(d, size)
             if (isFullBleed(raw)) c.drawBitmap(raw, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
             else {
                 val pad = (size * 0.16f).toInt()
                 c.drawBitmap(raw, null, Rect(pad, pad, size - pad, size - pad), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
             }
         }
-        if (!mono) { removePlate(out); removeInnerPlate(out) }
+        if (!mono) {
+            val src = out.copy(Bitmap.Config.ARGB_8888, false)
+            removePlate(out); removeInnerPlate(out)
+            if (coverage(out) < 0.03f) {
+                // Art and plate share a tone (e.g. light-on-light): build the glyph from contrast instead.
+                contrastGlyph(src, out); mono = true
+            }
+            src.recycle()
+        }
         val px = IntArray(size * size)
         out.getPixels(px, 0, size, 0, 0, size, size)
         for (i in px.indices) {
@@ -430,6 +444,64 @@ object IconFactory {
         return out
     }
 
+    /** The icon as a bitmap; a pre-shaped tile (see [expandTile]) comes back as a full square. */
+    private fun tileOrRaw(d: Drawable, size: Int): Bitmap {
+        val raw = drawableToBitmap(d, size)
+        return expandTile(raw) ?: raw
+    }
+
+    /**
+     * Icon themes (Samsung Theme Park, some packs) hand out a finished rounded tile with
+     * transparent corners. Corners that round fail [isFullBleed], so the tile would be shrunk onto
+     * a second plate (an icon inside an icon). Returns the tile as a full square instead: the
+     * plate colour fills the corners and the tile is scaled up slightly. Null if not such a tile.
+     */
+    private fun expandTile(raw: Bitmap): Bitmap? {
+        val s = raw.width
+        fun px(x: Float, y: Float) = raw.getPixel((s * x).toInt().coerceIn(0, s - 1), (s * y).toInt().coerceIn(0, s - 1))
+        val edges = listOf(0.5f to 0.03f, 0.03f to 0.5f, 0.97f to 0.5f, 0.5f to 0.97f)
+        if (edges.any { (x, y) -> Color.alpha(px(x, y)) < 200 }) return null
+        val corners = listOf(0.01f to 0.01f, 0.99f to 0.01f, 0.01f to 0.99f, 0.99f to 0.99f)
+        if (corners.any { (x, y) -> Color.alpha(px(x, y)) > 60 }) return null
+        val inner = listOf(0.5f to 0.05f, 0.05f to 0.5f, 0.95f to 0.5f, 0.5f to 0.95f).map { (x, y) -> px(x, y) }
+        val r = inner.sumOf { Color.red(it) } / 4; val g = inner.sumOf { Color.green(it) } / 4; val b = inner.sumOf { Color.blue(it) } / 4
+        val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.drawColor(Color.rgb(r, g, b))
+        val grow = (s * 0.03f).toInt()
+        c.drawBitmap(raw, null, Rect(-grow, -grow, s + grow, s + grow), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        return out
+    }
+
+    /** Share of the middle of the icon that is still opaque. */
+    private fun coverage(b: Bitmap): Float {
+        val s = b.width
+        val lo = (s * 0.15f).toInt(); val hi = (s * 0.85f).toInt()
+        val w = hi - lo
+        val px = IntArray(w * w)
+        b.getPixels(px, 0, w, lo, lo, w, w)
+        return px.count { (it ushr 24) > 128 }.toFloat() / px.size
+    }
+
+    /**
+     * White glyph whose alpha is how far each pixel's brightness is from the plate's, for icons
+     * whose artwork is too close to the plate colour to be cut out.
+     */
+    private fun contrastGlyph(src: Bitmap, out: Bitmap) {
+        val s = src.width
+        fun lum(p: Int) = (0.2126f * ((p shr 16) and 255) + 0.7152f * ((p shr 8) and 255) + 0.0722f * (p and 255)) / 255f
+        val plate = listOf(0.12f to 0.12f, 0.88f to 0.12f, 0.12f to 0.88f, 0.88f to 0.88f)
+            .map { (x, y) -> lum(src.getPixel((s * x).toInt(), (s * y).toInt())) }.average().toFloat()
+        val px = IntArray(s * s)
+        src.getPixels(px, 0, s, 0, 0, s, s)
+        for (i in px.indices) {
+            val p = px[i]
+            val k = (kotlin.math.abs(lum(p) - plate) * 5f).coerceIn(0f, 1f)
+            px[i] = ((((p ushr 24) * k).toInt()) shl 24) or 0xFFFFFF
+        }
+        out.setPixels(px, 0, s, 0, 0, s, s)
+    }
+
     private fun isFullBleed(b: Bitmap): Boolean {
         val s = b.width
         val p = (s * 0.1f).toInt()
@@ -437,3 +509,4 @@ object IconFactory {
         return pts.all { (x, y) -> Color.alpha(b.getPixel(x.coerceIn(0, s - 1), y.coerceIn(0, s - 1))) > 220 }
     }
 }
+

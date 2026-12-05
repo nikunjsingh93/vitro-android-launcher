@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.input.pointer.pointerInput
 import com.vitro.launcher.HomeItem
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -143,6 +144,17 @@ private fun TodayWidget(w: HomeItem.Widget, width: Dp, edit: Boolean) {
                     .clickableNoRipple { state.removeFromToday(w.id) },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Default.Remove, "Remove widget", tint = Color.Black, modifier = Modifier.size(16.dp)) }
+            // Size: tap to step through the sizes this widget supports.
+            val sizes = remember(w) { state.sizeOptions(w) }
+            if (sizes.size > 1) {
+                val i = sizes.indexOfFirst { it.sx == w.spanX && it.sy == w.spanY }
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(6.dp).height(26.dp).background(Color(0xB3FFFFFF), CircleShape)
+                        .clickableNoRipple { val n = sizes[(i + 1).mod(sizes.size)]; state.resizeWidget(w.id, n.sx, n.sy) }
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text("${w.spanX}×${w.spanY}", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            }
             Row(Modifier.align(Alignment.TopEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((icon, dir) in listOf(Icons.Default.KeyboardArrowUp to -1, Icons.Default.KeyboardArrowDown to 1)) {
                     Box(
@@ -174,7 +186,7 @@ private fun todayRows(list: List<HomeItem.Widget>): List<List<HomeItem.Widget>> 
 }
 
 private fun heightFor(w: HomeItem.Widget, width: Dp): Dp = when {
-    w.isAppWidget -> if (isHalf(w)) width else width * (0.94f * w.spanY / w.spanX.coerceAtLeast(1)).coerceIn(0.35f, 1.4f)
+    w.isAppWidget -> if (isHalf(w)) (if (w.spanY < w.spanX) width * 0.47f else width) else width * (0.94f * w.spanY / w.spanX.coerceAtLeast(1)).coerceIn(0.35f, 1.4f)
     w.size == WidgetSize.SMALL -> width
     w.size == WidgetSize.MEDIUM -> width * 0.47f
     else -> width * 1.05f

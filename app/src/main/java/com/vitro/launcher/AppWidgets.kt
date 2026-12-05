@@ -61,6 +61,27 @@ class WidgetHostManager(private val ctx: Context) {
         return sx.coerceIn(1, cols) to sy.coerceIn(1, rows)
     }
 
+    /**
+     * Whether a provider allows a [sx]×[sy] cell size, from its resize mode and min/max resize
+     * dimensions. [cellWpx]/[cellHpx] are the home grid's cell size in pixels.
+     */
+    fun allowsSpan(info: AppWidgetProviderInfo, sx: Int, sy: Int, cellWpx: Float, cellHpx: Float, cur: Pair<Int, Int>): Boolean {
+        val h = info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
+        val v = info.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0
+        if (!h && sx != cur.first) return false
+        if (!v && sy != cur.second) return false
+        // A little slack: widget minimums are often a few dp over a whole number of cells.
+        val minW = ceil(info.minResizeWidth.coerceAtLeast(1) / cellWpx - 0.15f).toInt().coerceAtLeast(1)
+        val minH = ceil(info.minResizeHeight.coerceAtLeast(1) / cellHpx - 0.15f).toInt().coerceAtLeast(1)
+        if (h && sx < minW) return false
+        if (v && sy < minH) return false
+        if (Build.VERSION.SDK_INT >= 31) {
+            if (h && info.maxResizeWidth > 0 && sx > ceil(info.maxResizeWidth / cellWpx + 0.15f).toInt()) return false
+            if (v && info.maxResizeHeight > 0 && sy > ceil(info.maxResizeHeight / cellHpx + 0.15f).toInt()) return false
+        }
+        return true
+    }
+
     companion object { const val HOST_ID = 0x4856 }
 }
 
