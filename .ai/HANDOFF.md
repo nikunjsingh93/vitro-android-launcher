@@ -80,10 +80,10 @@ Second session pass (same day):
 
 Not verified on device:
 
-- Swipe Down = Notifications and Swipe Up options (code built, not exercised).
+- Swipe Up options (code built, not exercised).
 - Animations = On while system animations are off.
 - Placing a real Android widget into the Today view (bind dialog needs the user).
-- Phones and the 8″ layout in this version.
+- The 8″ layout, and anything on the phone beyond the first Home Screen.
 
 ## Next Steps
 
