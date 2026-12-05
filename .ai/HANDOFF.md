@@ -14,6 +14,11 @@ before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- Clear/Tinted icons from icon themes (Samsung Theme Park tiles) are now built from contrast
+  against the plate (`IconFactory.tileGlyph`): dark art (YouTube, YT Music, Camera lens) is solid
+  white instead of flat grey with a jagged bright fringe, and the theme tile's light rim no longer
+  shows as a white edge (Facebook, Calculator, Instagram, Calendar, Visual Voicemail). Not yet
+  in a release (after 1.3).
 - Widget resizing: Home widget long-press menu lists the sizes it supports (checkmark on the
   current one); Today view edit mode has a size chip that cycles sizes. Android widgets get sizes
   from their resizeMode and min/max resize dimensions (`WidgetHostManager.allowsSpan`,
@@ -82,6 +87,15 @@ Done on the tablet with `adb` and screenshots (release build):
 - Animations: with Android animations off on the device, Home was fully shown 250 ms after
   pressing Home (no zoom).
 
+Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyph change:
+
+- Dumped the raw theme icons (temporary code, since removed) and tuned the algorithm offline on
+  all 100 of them; then installed and checked one Home page and the dock on the phone: Visual
+  Voicemail, Walmart, Phone, WhatsApp, Chrome render with clean edges and no rim.
+- Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
+  Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
+  so its icons take the unchanged path).
+
 Third pass (same day), on the S26 Ultra (Samsung icon theme active, Clear style):
 
 - Home page 1 and App Library: icons render as single tiles; WhatsApp, Grain and Liquid Photos
@@ -111,11 +125,13 @@ Not verified on device:
 
 ## Next Steps
 
-1. Confirm with the user that the notification shade no longer jitters on swipe down.
-2. Have the user try resizing the Samsung Weather widget (Home and Today).
-3. Consider drag-to-reorder in the Today view edit mode.
-4. Add a release keystore (kept outside the repo) and signing config via environment variables.
-5. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).
+1. Have the user check the Clear icons on the S26 (YouTube, YT Music, Camera, Facebook, ...),
+   then publish 1.4.
+2. Confirm with the user that the notification shade no longer jitters on swipe down.
+3. Have the user try resizing the Samsung Weather widget (Home and Today).
+4. Consider drag-to-reorder in the Today view edit mode.
+5. Add a release keystore (kept outside the repo) and signing config via environment variables.
+6. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).
 
 ## Additional Context
 

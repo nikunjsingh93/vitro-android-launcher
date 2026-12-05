@@ -404,6 +404,11 @@ object IconFactory {
             mono = m != null
             layer?.let { it.setBounds(-ext, -ext, size + ext, size + ext); it.draw(c) }
         } else {
+            if (!keepColor) {
+                val r = drawableToBitmap(d, size)
+                if (isTile(r)) { tileGlyph(r, out); r.recycle(); maskSquircle(out); return out }
+                r.recycle()
+            }
             val raw = tileOrRaw(d, size)
             if (isFullBleed(raw)) c.drawBitmap(raw, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
             else {
@@ -457,12 +462,9 @@ object IconFactory {
      * plate colour fills the corners and the tile is scaled up slightly. Null if not such a tile.
      */
     private fun expandTile(raw: Bitmap): Bitmap? {
+        if (!isTile(raw)) return null
         val s = raw.width
         fun px(x: Float, y: Float) = raw.getPixel((s * x).toInt().coerceIn(0, s - 1), (s * y).toInt().coerceIn(0, s - 1))
-        val edges = listOf(0.5f to 0.03f, 0.03f to 0.5f, 0.97f to 0.5f, 0.5f to 0.97f)
-        if (edges.any { (x, y) -> Color.alpha(px(x, y)) < 200 }) return null
-        val corners = listOf(0.01f to 0.01f, 0.99f to 0.01f, 0.01f to 0.99f, 0.99f to 0.99f)
-        if (corners.any { (x, y) -> Color.alpha(px(x, y)) > 60 }) return null
         val inner = listOf(0.5f to 0.05f, 0.05f to 0.5f, 0.95f to 0.5f, 0.5f to 0.95f).map { (x, y) -> px(x, y) }
         val r = inner.sumOf { Color.red(it) } / 4; val g = inner.sumOf { Color.green(it) } / 4; val b = inner.sumOf { Color.blue(it) } / 4
         val out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
@@ -471,6 +473,100 @@ object IconFactory {
         val grow = (s * 0.03f).toInt()
         c.drawBitmap(raw, null, Rect(-grow, -grow, s + grow, s + grow), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
         return out
+    }
+
+    /** A finished rounded tile: opaque edge midpoints, transparent corners. */
+    private fun isTile(raw: Bitmap): Boolean {
+        val s = raw.width
+        fun px(x: Float, y: Float) = raw.getPixel((s * x).toInt().coerceIn(0, s - 1), (s * y).toInt().coerceIn(0, s - 1))
+        val edges = listOf(0.5f to 0.03f, 0.03f to 0.5f, 0.97f to 0.5f, 0.5f to 0.97f)
+        if (edges.any { (x, y) -> Color.alpha(px(x, y)) < 200 }) return false
+        val corners = listOf(0.01f to 0.01f, 0.99f to 0.01f, 0.01f to 0.99f, 0.99f to 0.99f)
+        return corners.none { (x, y) -> Color.alpha(px(x, y)) > 60 }
+    }
+
+    /**
+     * Clear/Tinted glyph for a themed tile (see [isTile]): white wherever the artwork differs
+     * from the plate, in proportion to that difference. Cutting the plate out by colour instead
+     * left dark art as flat grey with a bright, jagged fringe where its anti-aliased edge met the
+     * plate. The tile's rim is faded out so it does not show as a white outline, and
+     * low-contrast shading (theme "lighting") is ignored. Writes into [out].
+     */
+    private fun tileGlyph(raw: Bitmap, out: Bitmap) {
+        val s = raw.width
+        val px = IntArray(s * s)
+        raw.getPixels(px, 0, s, 0, 0, s, s)
+        // Inner mask: the tile shrunk past its rim, then feathered.
+        var m = FloatArray(s * s) { if ((px[it] ushr 24) > 128) 1f else 0f }
+        m = erode(m, s, Math.round(s * 0.045f))
+        m = boxBlur(m, s, Math.round(s * 0.015f).coerceAtLeast(1))
+        // Plate colour at any point: bilinear between four corner samples (median of a 5×5 patch).
+        val at = 0.14f
+        fun patch(x: Float, y: Float): FloatArray {
+            val cx = (s * x).toInt(); val cy = (s * y).toInt()
+            val ps = (-2..2).flatMap { dy -> (-2..2).map { dx -> px[(cy + dy).coerceIn(0, s - 1) * s + (cx + dx).coerceIn(0, s - 1)] } }
+            return FloatArray(3) { ch -> ps.map { ((it shr (16 - 8 * ch)) and 255).toFloat() }.sorted()[12] }
+        }
+        val q = listOf(patch(at, at), patch(1 - at, at), patch(at, 1 - at), patch(1 - at, 1 - at))
+        val span = (1 - 2 * at) * s
+        val d = FloatArray(s * s)
+        for (y in 0 until s) {
+            val v = ((y - at * s) / span).coerceIn(0f, 1f)
+            for (x in 0 until s) {
+                val u = ((x - at * s) / span).coerceIn(0f, 1f)
+                val p = px[y * s + x]
+                var sum = 0f
+                for (ch in 0..2) {
+                    val plate = (q[0][ch] * (1 - u) + q[1][ch] * u) * (1 - v) + (q[2][ch] * (1 - u) + q[3][ch] * u) * v
+                    sum += abs(((p shr (16 - 8 * ch)) and 255) - plate)
+                }
+                d[y * s + x] = sum / 765f
+            }
+        }
+        // Normalise by the strongest contrast inside the tile, so faint and bold themes both reach white.
+        val inner = d.indices.filter { m[it] > 0.9f }.map { d[it] }.sorted()
+        val mx = maxOf(if (inner.isEmpty()) 1f else inner[(inner.size * 0.99f).toInt().coerceAtMost(inner.size - 1)], 0.12f)
+        for (i in px.indices) {
+            val a = ((d[i] - 0.18f * mx) / (0.6f * mx)).coerceIn(0f, 1f) * m[i] * ((px[i] ushr 24) / 255f)
+            px[i] = ((a * 255).toInt() shl 24) or 0xFFFFFF
+        }
+        val g = Bitmap.createBitmap(px, s, s, Bitmap.Config.ARGB_8888)
+        // Same 3% enlargement as [expandTile], so the glyph matches the other styles' size.
+        val grow = (s * 0.03f).toInt()
+        Canvas(out).drawBitmap(g, null, Rect(-grow, -grow, s + grow, s + grow), Paint(Paint.FILTER_BITMAP_FLAG))
+        g.recycle()
+    }
+
+    /** Separable square min filter (erosion) of radius [r] on an s×s mask; outside counts as 0. */
+    private fun erode(m: FloatArray, s: Int, r: Int): FloatArray {
+        val t = FloatArray(s * s); val o = FloatArray(s * s)
+        for (y in 0 until s) for (x in 0 until s) {
+            var v = 1f
+            for (k in -r..r) { val xx = x + k; v = minOf(v, if (xx in 0 until s) m[y * s + xx] else 0f) }
+            t[y * s + x] = v
+        }
+        for (y in 0 until s) for (x in 0 until s) {
+            var v = 1f
+            for (k in -r..r) { val yy = y + k; v = minOf(v, if (yy in 0 until s) t[yy * s + x] else 0f) }
+            o[y * s + x] = v
+        }
+        return o
+    }
+
+    /** Separable box blur of radius [r] on an s×s mask. */
+    private fun boxBlur(m: FloatArray, s: Int, r: Int): FloatArray {
+        val t = FloatArray(s * s); val o = FloatArray(s * s); val n = 2 * r + 1
+        for (y in 0 until s) for (x in 0 until s) {
+            var v = 0f
+            for (k in -r..r) v += m[y * s + (x + k).coerceIn(0, s - 1)]
+            t[y * s + x] = v / n
+        }
+        for (y in 0 until s) for (x in 0 until s) {
+            var v = 0f
+            for (k in -r..r) v += t[(y + k).coerceIn(0, s - 1) * s + x]
+            o[y * s + x] = v / n
+        }
+        return o
     }
 
     /** Share of the middle of the icon that is still opaque. */

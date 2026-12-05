@@ -109,6 +109,8 @@ run.sh, shot.sh        Build/install and screenshot helpers (POSIX sh, use ADB_S
   the delete.
 - Icon themes (e.g. Samsung Theme Park) return every icon as a BitmapDrawable that is already
   a rounded tile with transparent corners; handle via `expandTile`, not as a small logo.
+  For Clear/Tinted, `tileGlyph` builds the glyph from contrast against the plate and fades out
+  the tile's rim; cutting the plate out by colour gave grey art with jagged bright edges.
 - `remember { derivedStateOf { ... } }` captures the lambda once: key it on every value the lambda
   reads (the dock once vanished on page 3+ because of a stale App Library index).
 - Hidden Compose content must leave composition, not just go transparent: an alpha-0 Search pill
