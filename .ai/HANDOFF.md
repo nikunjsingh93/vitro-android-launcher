@@ -7,13 +7,16 @@
 
 ## Current State
 
-Version 1.5 (versionCode 6), published as a GitHub release. The release APK builds cleanly and is installed and set as the
+Version 1.5.1 (versionCode 7), published as a GitHub release. The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- 1.5.1: the Settings two-tone glyph is now used only on TCL devices (`IS_TCL` in
+  `AppRepository.glyphMode`). On the S26 the same package name (`com.android.settings`) picked it
+  up and broke Samsung's Settings icon; it now gets the default tile glyph there.
 - Weather built in from Skies Weather (`weather/`): Weather screen (`WeatherActivity`, own task,
   also in the app list as "Weather"), Weather widget Small/Medium/Large on Home and Today, following
   the icon style. New permissions: INTERNET, ACCESS_NETWORK_STATE, ACCESS_COARSE_LOCATION.
@@ -111,6 +114,13 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
 
+Seventh pass (same day), both devices, 1.5.1 release build:
+
+- S26: Settings (found via Search) is a clean white gear with a grey wheel inside.
+- TCL: Settings in the dock unchanged (even white gear).
+- Weather widgets on both Home screens show live data (place, temperature, conditions, H/L),
+  so the user has set up Weather.
+
 Sixth pass (same day), tablet, release build:
 
 - Widget gallery lists Weather in three sizes; tapping Medium added it to the Today view (shows
@@ -155,8 +165,8 @@ Not verified on device:
 
 ## Next Steps
 
-1. Have the user open Weather (tap the widget), allow location, and check the widget with data.
-   Then try Android Widgets → Match Icons in Clear and Tinted.
+1. Have the user try Android Widgets → Match Icons in Clear and Tinted (Weather now shows live
+   data on both devices).
 2. Confirm with the user that the notification shade no longer jitters on swipe down.
 3. Have the user try resizing the Samsung Weather widget (Home and Today).
 4. Consider drag-to-reorder in the Today view edit mode.

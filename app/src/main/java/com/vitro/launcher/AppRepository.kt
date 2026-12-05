@@ -197,8 +197,11 @@ class AppRepository(private val ctx: Context) {
         fun glyphLift(pkg: String) = if (pkg == "com.sec.android.gallery3d") 0.3f else 1f
 
         /** Per-app tile glyph treatment, see [IconFactory.tileGlyph]. Chosen by eye on the test devices. */
+        private val IS_TCL = android.os.Build.MANUFACTURER.equals("TCL", ignoreCase = true)
         fun glyphMode(pkg: String) = when (pkg) {
-            "com.android.settings" -> IconFactory.GLYPH_TWO_TONE // TCL: light gear around a dark inside
+            // TCL: light gear around a dark inside. Samsung's Settings tile is a plain glyph and the
+            // two-tone fill broke it, so only on TCL.
+            "com.android.settings" -> if (IS_TCL) IconFactory.GLYPH_TWO_TONE else IconFactory.GLYPH_DEFAULT
             "com.android.chrome" -> IconFactory.GLYPH_MEAN // TCL colour tile: keep the segments apart
             "com.tcl.camera" -> IconFactory.GLYPH_SHADED // big dark lens: show its rings, not a white disc
             else -> IconFactory.GLYPH_DEFAULT
