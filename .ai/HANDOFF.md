@@ -22,7 +22,9 @@ before version control, so there is no git history before it.
 - Tile glyph follow-ups: contrast is the largest per-channel difference (colourful TCL tiles such
   as Chrome and Contacts now come out solid white; grey Samsung tiles are unchanged). Per-app
   overrides in `AppRepository`: `glyphLift` brightens Samsung Gallery's grey petals;
-  `TWO_TONE` renders TCL Settings as a white gear over a translucent inside. A lift tried on
+  `glyphMode` picks a treatment per app: TCL Settings two-tone (white gear, translucent inside),
+  Chrome mean-channel contrast (segments in different tones), TCL Camera shaded (translucent lens
+  with its rings). The user found the plain max-channel Chrome and Camera on the TCL "washed out". A lift tried on
   Samsung Phone was rejected by the user (it showed a dark seam and glow), so Phone uses the default.
 - Widget resizing: Home widget long-press menu lists the sizes it supports (checkmark on the
   current one); Today view edit mode has a size chip that cycles sizes. Android widgets get sizes
@@ -106,7 +108,8 @@ Fifth pass (same day), both devices, release build:
 - S26 dock: Gallery petals lighter; Phone unchanged (user confirmed "phone is good now").
 - TCL tablet: Camera, Settings, Chrome (dock/Home) and Contacts (App Library) checked on screenshots.
   TCL Camera is a white lens disc with faint lens detail (same treatment as the Samsung Camera).
-- The user has not yet seen the Gallery and TCL results.
+- The user approved Gallery and the TCL icons except Chrome and Camera; those two were then
+  changed (see `glyphMode`), checked on the tablet, and the S26 dock was re-checked (Chrome unchanged).
 
 Third pass (same day), on the S26 Ultra (Samsung icon theme active, Clear style):
 

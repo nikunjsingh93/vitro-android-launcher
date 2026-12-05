@@ -120,7 +120,7 @@ class AppRepository(private val ctx: Context) {
             val d = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
             var bmp = when (style) {
                 1 -> IconFactory.renderDark(d, ICON_PX)
-                2 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = false, lift = glyphLift(info.componentName.packageName), twoTone = info.componentName.packageName in TWO_TONE)
+                2 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = false, lift = glyphLift(info.componentName.packageName), mode = glyphMode(info.componentName.packageName))
                 3 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = true)
                 else -> IconFactory.render(d, ICON_PX)
             }
@@ -196,8 +196,13 @@ class AppRepository(private val ctx: Context) {
          */
         fun glyphLift(pkg: String) = if (pkg == "com.sec.android.gallery3d") 0.3f else 1f
 
-        /** Tiles whose artwork is lighter than the plate around a dark inside (TCL's Settings gear). */
-        private val TWO_TONE = setOf("com.android.settings")
+        /** Per-app tile glyph treatment, see [IconFactory.tileGlyph]. Chosen by eye on the test devices. */
+        fun glyphMode(pkg: String) = when (pkg) {
+            "com.android.settings" -> IconFactory.GLYPH_TWO_TONE // TCL: light gear around a dark inside
+            "com.android.chrome" -> IconFactory.GLYPH_MEAN // TCL colour tile: keep the segments apart
+            "com.tcl.camera" -> IconFactory.GLYPH_SHADED // big dark lens: show its rings, not a white disc
+            else -> IconFactory.GLYPH_DEFAULT
+        }
     }
 }
 
@@ -404,7 +409,7 @@ object IconFactory {
      * iOS 26 clear/tinted icon artwork: a white glyph on transparent, alpha following the art's
      * brightness. Uses the themed-icon monochrome layer when the app ships one.
      */
-    fun renderGlyph(d: Drawable, size: Int, keepColor: Boolean = false, lift: Float = 1f, twoTone: Boolean = false): Bitmap {
+    fun renderGlyph(d: Drawable, size: Int, keepColor: Boolean = false, lift: Float = 1f, mode: Int = GLYPH_DEFAULT): Bitmap {
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         val ext = size / 4
@@ -417,7 +422,7 @@ object IconFactory {
         } else {
             if (!keepColor) {
                 val r = drawableToBitmap(d, size)
-                if (isTile(r)) { tileGlyph(r, out, lift, twoTone); r.recycle(); maskSquircle(out); return out }
+                if (isTile(r)) { tileGlyph(r, out, lift, mode); r.recycle(); maskSquircle(out); return out }
                 r.recycle()
             }
             val raw = tileOrRaw(d, size)
@@ -486,6 +491,12 @@ object IconFactory {
         return out
     }
 
+    const val GLYPH_DEFAULT = 0
+    const val GLYPH_TWO_TONE = 1
+    const val GLYPH_MEAN = 2
+    const val GLYPH_SHADED = 3
+    private val LUM_W = floatArrayOf(0.2126f, 0.7152f, 0.0722f)
+
     /** A finished rounded tile: opaque edge midpoints, transparent corners. */
     private fun isTile(raw: Bitmap): Boolean {
         val s = raw.width
@@ -503,10 +514,14 @@ object IconFactory {
      * plate. The tile's rim is faded out so it does not show as a white outline, and
      * low-contrast shading (theme "lighting") is ignored. The difference is the largest of the
      * three channels, so saturated colours on a white tile (Chrome's yellow) count fully.
-     * [twoTone]: parts lighter than the plate become solid white and darker parts translucent,
-     * for art that is light on a dark inside. Writes into [out].
+     * [mode]: [GLYPH_TWO_TONE] makes parts lighter than the plate solid white and darker parts
+     * translucent (art that is light on a dark inside); [GLYPH_MEAN] measures the mean channel
+     * difference instead, so colours of different brightness get different opacities;
+     * [GLYPH_SHADED] makes the darkest art translucent and its lighter detail solid, so a big dark
+     * shape keeps its inner detail. Writes into [out].
      */
-    private fun tileGlyph(raw: Bitmap, out: Bitmap, lift: Float = 1f, twoTone: Boolean = false) {
+    private fun tileGlyph(raw: Bitmap, out: Bitmap, lift: Float = 1f, mode: Int = GLYPH_DEFAULT) {
+        val twoTone = mode == GLYPH_TWO_TONE
         val s = raw.width
         val px = IntArray(s * s)
         raw.getPixels(px, 0, s, 0, 0, s, s)
@@ -525,18 +540,22 @@ object IconFactory {
         val span = (1 - 2 * at) * s
         val d = FloatArray(s * s)
         val pos = FloatArray(s * s)
+        val lum = FloatArray(s * s); val plum = FloatArray(s * s)
         for (y in 0 until s) {
             val v = ((y - at * s) / span).coerceIn(0f, 1f)
             for (x in 0 until s) {
                 val u = ((x - at * s) / span).coerceIn(0f, 1f)
                 val p = px[y * s + x]
-                var dm = 0f; var pm = 0f
+                var dm = 0f; var pm = 0f; var sum = 0f; var l = 0f; var pl = 0f
                 for (ch in 0..2) {
                     val plate = (q[0][ch] * (1 - u) + q[1][ch] * u) * (1 - v) + (q[2][ch] * (1 - u) + q[3][ch] * u) * v
-                    val diff = ((p shr (16 - 8 * ch)) and 255) - plate
-                    dm = maxOf(dm, abs(diff)); pm = maxOf(pm, diff)
+                    val c = (p shr (16 - 8 * ch)) and 255
+                    val diff = c - plate
+                    dm = maxOf(dm, abs(diff)); pm = maxOf(pm, diff); sum += abs(diff)
+                    val w = LUM_W[ch]; l += w * c; pl += w * plate
                 }
-                d[y * s + x] = dm / 255f
+                d[y * s + x] = if (mode == GLYPH_MEAN) sum / 765f else dm / 255f
+                lum[y * s + x] = l / 255f; plum[y * s + x] = pl / 255f
                 pos[y * s + x] = pm / 255f
             }
         }
@@ -544,6 +563,10 @@ object IconFactory {
         val inner = d.indices.filter { m[it] > 0.9f }.map { d[it] }.sorted()
         val mx = maxOf(if (inner.isEmpty()) 1f else inner[(inner.size * 0.99f).toInt().coerceAtMost(inner.size - 1)], 0.12f)
         val pmx = if (twoTone) maxOf(d.indices.filter { m[it] > 0.9f }.map { pos[it] }.sorted().let { it[(it.size * 0.99f).toInt().coerceAtMost(it.size - 1)] }, 0.08f) else 0f
+        // GLYPH_SHADED: brightness of the darkest art (5th percentile of clearly-art pixels).
+        val dark = if (mode != GLYPH_SHADED) 0f else d.indices
+            .filter { m[it] > 0.9f && (d[it] - 0.18f * mx) / (0.6f * mx) > 0.5f }.map { lum[it] }.sorted()
+            .let { if (it.isEmpty()) 0f else it[(it.size * 0.05f).toInt()] }
         for (i in px.indices) {
             if (twoTone) {
                 val dark = ((d[i] - 0.45f * mx) / (0.3f * mx)).coerceIn(0f, 1f) * 0.45f
@@ -552,7 +575,9 @@ object IconFactory {
                 px[i] = ((a * 255).toInt() shl 24) or 0xFFFFFF
                 continue
             }
-            val a = ((d[i] - 0.18f * mx) / (0.6f * mx * lift)).coerceIn(0f, 1f).let { if (lift < 1f) it.pow(0.6f) else it } * m[i] * ((px[i] ushr 24) / 255f)
+            var a = ((d[i] - 0.18f * mx) / (0.6f * mx * lift)).coerceIn(0f, 1f).let { if (lift < 1f) it.pow(0.6f) else it }
+            if (mode == GLYPH_SHADED) a *= 0.5f + 0.5f * ((lum[i] - dark) / maxOf(plum[i] - dark, 0.05f) * 1.6f).coerceIn(0f, 1f)
+            a *= m[i] * ((px[i] ushr 24) / 255f)
             px[i] = ((a * 255).toInt() shl 24) or 0xFFFFFF
         }
         val g = Bitmap.createBitmap(px, s, s, Bitmap.Config.ARGB_8888)
