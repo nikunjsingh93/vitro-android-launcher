@@ -7,13 +7,18 @@
 
 ## Current State
 
-Version 1.5.1 (versionCode 7), published as a GitHub release. The release APK builds cleanly and is installed and set as the
+Version 1.5.2 (versionCode 8), published as a GitHub release. The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- 1.5.2: the Weather screen no longer shows older data than the widget. It runs in its own task,
+  so reopening it resumed the same instance with what it loaded at launch (user saw 12° in the
+  app vs 6° on the widget). `WeatherViewModel.onResume()` (called from `onStart`) re-reads places
+  and the shared cache and refreshes when data is over 10 minutes old. The same fix was pushed to
+  the Skies Weather repo (its widgets refresh in the background the same way).
 - 1.5.1: the Settings two-tone glyph is now used only on TCL devices (`IS_TCL` in
   `AppRepository.glyphMode`). On the S26 the same package name (`com.android.settings`) picked it
   up and broke Samsung's Settings icon; it now gets the default tile glyph there.
@@ -113,6 +118,12 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Eighth pass (same day), 1.5.2 release build:
+
+- S26: tapped the Weather widget (6°) → the Weather screen showed 6° too. Installed on the tablet
+  (version checked). The reopen-after-10-minutes path was not exercised on a device.
+- Skies Weather: same change builds (`assembleRelease`); not installed on a device.
 
 Seventh pass (same day), both devices, 1.5.1 release build:
 

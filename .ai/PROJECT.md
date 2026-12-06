@@ -135,6 +135,8 @@ run.sh, shot.sh        Build/install and screenshot helpers (POSIX sh, use ADB_S
   dependency: Skies' RemoteViews widgets and RefreshJob were left out; Vitro's own Compose widget
   reads `WeatherHub`, which refreshes on Home resume when a Weather widget exists and data is
   older than 30 minutes. The Weather screen shares the "skies" SharedPreferences store.
+  Because the Weather screen has its own task and is resumed rather than recreated, it re-reads
+  that store in `onStart` (`WeatherViewModel.onResume`); keep that when changing either side.
 
 ## Conventions
 
