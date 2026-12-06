@@ -54,7 +54,19 @@ data class Weather(
     val aqi: Int?,
     val pm25: Double?,
     val fetchedAt: Long,
+    /** Official station whose reading corrected the current temperature (see [Nws]), if any. */
+    val station: String? = null,
 ) {
+    /** Shifts the current temperature, feels-like and the current hour by the station correction. */
+    fun corrected(deltaC: Double, station: String): Weather {
+        val h = now().truncatedTo(ChronoUnit.HOURS)
+        return copy(
+            current = current.copy(tempC = current.tempC + deltaC, feelsC = current.feelsC + deltaC),
+            hours = hours.map { if (it.time == h) it.copy(tempC = it.tempC + deltaC) else it },
+            station = station,
+        )
+    }
+
     fun now(): LocalDateTime = LocalDateTime.now(ZoneOffset.ofTotalSeconds(utcOffsetSec))
     val today: DayPoint get() = days.firstOrNull { it.date == now().toLocalDate() } ?: days.first()
     val yesterday: DayPoint? get() = days.firstOrNull { it.date == now().toLocalDate().minusDays(1) }

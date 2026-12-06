@@ -30,7 +30,8 @@ Package / application id: `com.vitro.launcher`.
 - Android Gradle Plugin 8.6.0, Gradle 8.10.2 (wrapper), JDK 17.
 - compileSdk / targetSdk 35, minSdk 29.
 - No third-party UI libraries. Network access only for Weather (Open-Meteo, plus a reverse-geocode
-  fallback in `Locator`); approximate location only, asked for by the Weather screen.
+  fallback in `Locator`, plus api.weather.gov stations for the current-temperature correction in
+  `Nws`); approximate location only, asked for by the Weather screen.
 
 ## Project Structure
 
@@ -137,6 +138,10 @@ run.sh, shot.sh        Build/install and screenshot helpers (POSIX sh, use ADB_S
   older than 30 minutes. The Weather screen shares the "skies" SharedPreferences store.
   Because the Weather screen has its own task and is resumed rather than recreated, it re-reads
   that store in `onStart` (`WeatherViewModel.onResume`); keep that when changing either side.
+- Current temperature = Open-Meteo model + a station correction (`Nws`), not the raw station
+  reading, so a place keeps its own terrain; the correction is stored per place (`c_`/`cs_` keys)
+  and reapplied in `Store.cached`. api.weather.gov needs a User-Agent naming the app (no email).
+  Kept in sync with Skies Weather's copy of the data layer.
 
 ## Conventions
 

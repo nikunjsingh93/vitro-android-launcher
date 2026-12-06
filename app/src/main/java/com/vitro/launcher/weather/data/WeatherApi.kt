@@ -31,6 +31,11 @@ object WeatherApi {
             "&timezone=auto&past_days=1&forecast_days=10"
     )
 
+    /** Hourly 2 m temperature around now, times in UTC (for the station correction, see [Nws]). */
+    fun fetchHourlyUtc(lat: Double, lon: Double): String = get(
+        "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&hourly=temperature_2m&timezone=GMT&past_days=1&forecast_days=1"
+    )
+
     fun fetchAir(lat: Double, lon: Double): String? = runCatching {
         get("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=$lat&longitude=$lon&current=us_aqi,pm2_5&timezone=auto")
     }.getOrNull()

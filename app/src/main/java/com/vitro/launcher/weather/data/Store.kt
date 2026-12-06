@@ -38,8 +38,24 @@ class Store(ctx: Context) {
     fun cached(place: Place): Weather? {
         val f = p.getString("f_" + place.id, null) ?: return null
         return runCatching {
-            WeatherApi.parse(f, p.getString("a_" + place.id, null), p.getLong("t_" + place.id, 0))
+            applyCorrection(place, WeatherApi.parse(f, p.getString("a_" + place.id, null), p.getLong("t_" + place.id, 0)))
         }.getOrNull()
+    }
+
+    private fun applyCorrection(place: Place, w: Weather): Weather {
+        val st = p.getString("cs_" + place.id, null) ?: return w
+        return w.corrected(p.getFloat("c_" + place.id, 0f).toDouble(), st)
+    }
+
+    /** Nearby official stations for the place, cached for 30 days (an empty list outside the US). */
+    private fun stationsFor(place: Place): List<Nws.Station> {
+        val key = String.format(Locale.US, "st_%.2f,%.2f", place.lat, place.lon)
+        val now = System.currentTimeMillis()
+        p.getString(key, null)?.takeIf { now - p.getLong(key + "_t", 0) < 30L * 24 * 3600_000 }
+            ?.let { s -> runCatching { Nws.decode(s) }.getOrNull()?.let { return it } }
+        val list = Nws.stations(place.lat, place.lon)
+        p.edit().putString(key, Nws.encode(list)).putLong(key + "_t", now).apply()
+        return list
     }
 
     /** Fetches fresh data, caches the raw responses and returns the parsed result. Blocking. */
@@ -47,9 +63,15 @@ class Store(ctx: Context) {
         val f = WeatherApi.fetchForecast(place.lat, place.lon)
         val a = WeatherApi.fetchAir(place.lat, place.lon)
         val now = System.currentTimeMillis()
-        p.edit().putString("f_" + place.id, f).putString("a_" + place.id, a).putLong("t_" + place.id, now).commit()
-        return WeatherApi.parse(f, a, now)
+        // Station correction of the current temperature (US only). Never fails the load.
+        val elev = runCatching { org.json.JSONObject(f).optDouble("elevation").takeUnless { it.isNaN() } }.getOrNull()
+        val corr = runCatching { Nws.correction(stationsFor(place), elev) }.getOrNull()
+        p.edit().putString("f_" + place.id, f).putString("a_" + place.id, a).putLong("t_" + place.id, now).apply {
+            if (corr != null) putFloat("c_" + place.id, corr.deltaC.toFloat()).putString("cs_" + place.id, corr.station)
+            else remove("c_" + place.id).remove("cs_" + place.id)
+        }.commit()
+        return applyCorrection(place, WeatherApi.parse(f, a, now))
     }
 
-    fun forget(id: String) = p.edit().remove("f_$id").remove("a_$id").remove("t_$id").apply()
+    fun forget(id: String) = p.edit().remove("f_$id").remove("a_$id").remove("t_$id").remove("c_$id").remove("cs_$id").apply()
 }

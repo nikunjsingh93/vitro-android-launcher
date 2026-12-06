@@ -7,13 +7,21 @@
 
 ## Current State
 
-Version 1.5.2 (versionCode 8), published as a GitHub release. The release APK builds cleanly and is installed and set as the
+Version 1.6 (versionCode 9), published as a GitHub release. The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- 1.6: Weather's current temperature is corrected with a nearby official US station
+  (`weather/data/Nws.kt`, api.weather.gov, free, no key). The model's temperature at the station
+  at the time of the station's latest reading is compared with the reading, and that difference
+  (capped at ±3 °C) is added to the model's current temperature, feels-like and current hour for
+  the place. Skipped (plain Open-Meteo) when there is no station within 25 km, the elevation
+  differs by over 150 m, the reading is over 90 minutes old or flagged bad, or outside the US.
+  Station lists are cached 30 days per place; the Weather screen footer names the station used.
+  Same change in Skies Weather 1.1.
 - 1.5.2: the Weather screen no longer shows older data than the widget. It runs in its own task,
   so reopening it resumed the same instance with what it loaded at launch (user saw 12° in the
   app vs 6° on the widget). `WeatherViewModel.onResume()` (called from `onStart`) re-reads places
@@ -119,6 +127,13 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
 
+Ninth pass (same day), 1.6 release build:
+
+- Builds; installed on the S26 (no crash in logcat, launcher running). The phone was locked and
+  the tablet was off ADB, so the Weather screen with the correction was not seen on a device.
+- Ran the same calculation from the build machine for Framingham: nearest station KOWD
+  (~22 km), model at the station 5.6 °C vs reading 7.0 °C → +1.4 °C applied (raw model 4.9 °C).
+
 Eighth pass (same day), 1.5.2 release build:
 
 - S26: tapped the Weather widget (6°) → the Weather screen showed 6° too. Installed on the tablet
@@ -176,7 +191,8 @@ Not verified on device:
 
 ## Next Steps
 
-1. Have the user try Android Widgets → Match Icons in Clear and Tinted (Weather now shows live
+1. Have the user check the Weather screen footer names a station and that "Now" matches local
+   readings better. Then try Android Widgets → Match Icons in Clear and Tinted (Weather now shows live
    data on both devices).
 2. Confirm with the user that the notification shade no longer jitters on swipe down.
 3. Have the user try resizing the Samsung Weather widget (Home and Today).

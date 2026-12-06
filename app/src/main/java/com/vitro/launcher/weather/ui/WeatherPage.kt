@@ -94,7 +94,10 @@ fun WeatherPage(place: Place, w: Weather?, units: com.vitro.launcher.weather.dat
                 item { Box(card) { TileRow { m -> PressureTile(w, pal, units, m); VisibilityTile(w, pal, units, m) } } }
                 item { Box(card) { SunCard(w, pal) } }
                 item {
-                    Text("Weather data by Open-Meteo.com", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                    androidx.compose.foundation.layout.Column {
+                        Text("Weather data by Open-Meteo.com", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                        w.station?.let { Text("Current temperature corrected with NWS station $it", color = Dim, fontSize = 12.sp) }
+                    }
                 }
             }
         }
