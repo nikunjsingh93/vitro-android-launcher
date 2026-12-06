@@ -129,8 +129,9 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 
 Ninth pass (same day), 1.6 release build:
 
-- Builds; installed on the S26 (no crash in logcat, launcher running). The phone was locked and
-  the tablet was off ADB, so the Weather screen with the correction was not seen on a device.
+- Installed 1.6 on the S26 and the tablet. On both, the Weather screen footer reads "Current
+  temperature corrected with NWS station KBED" (the device location picked KBED, not KOWD).
+  Skies Weather is not installed on either device, so Skies 1.1 is untested on a device.
 - Ran the same calculation from the build machine for Framingham: nearest station KOWD
   (~22 km), model at the station 5.6 °C vs reading 7.0 °C → +1.4 °C applied (raw model 4.9 °C).
 
@@ -191,8 +192,7 @@ Not verified on device:
 
 ## Next Steps
 
-1. Have the user check the Weather screen footer names a station and that "Now" matches local
-   readings better. Then try Android Widgets → Match Icons in Clear and Tinted (Weather now shows live
+1. Ask the user whether "Now" matches local readings better. Then try Android Widgets → Match Icons in Clear and Tinted (Weather now shows live
    data on both devices).
 2. Confirm with the user that the notification shade no longer jitters on swipe down.
 3. Have the user try resizing the Samsung Weather widget (Home and Today).
