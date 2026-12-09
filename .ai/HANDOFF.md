@@ -14,6 +14,13 @@ before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- Unreleased (after 1.7.2): Clear/Tinted glyph fallback in `IconFactory.renderGlyph`. Some icons
+  came out as an empty tile: Most Wanted (a full-bleed dark photo) and ThinkRead (a purple book
+  on a white tile, adaptive with no monochrome layer); the plate removal took everything away.
+  If the finished glyph is under 4% visible (`visibleShare`, middle 70%), it is rebuilt from the
+  normally rendered icon: `contrastGlyph` when the plate is light (`plateLum` > 0.6), else the
+  new `brightnessGlyph` (alpha follows brightness, so photos read as monochrome pictures).
+  Icons that already produced a glyph are unchanged.
 - 1.7.2 (released): fixes the keyboard, broken in 1.7.1. Search (pill, swipe down) and the
   App Library search box did not open the keyboard: the LauncherRoot focus block (`enter =
   Cancel`) also stopped text fields taking focus. It now cancels only while `Pad.active` (a
@@ -191,6 +198,10 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Eighteenth pass (2026-12-08), Alldocube, Clear style: Most Wanted shows its cover art as a
+white monochrome picture and ThinkRead a solid white book, on Home and in the App Library list;
+the other Home icons look as before. Not checked on the S26 or in Tinted style.
 
 Seventeenth pass (2026-12-08), 1.7.2, S26: tapping the Search pill and tapping the App Library
 search box both show the keyboard (`dumpsys input_method` mInputShown=true); D-pad presses stay

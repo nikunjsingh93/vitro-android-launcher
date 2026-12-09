@@ -520,8 +520,48 @@ object IconFactory {
             } else (na shl 24) or 0xFFFFFF
         }
         out.setPixels(px, 0, size, 0, 0, size, size)
+        // Nearly nothing left (a photo-like icon, or art the plate removal took away entirely):
+        // build the glyph from the contrast of the whole rendered icon instead of an empty tile.
+        if (visibleShare(px, size) < 0.04f) {
+            val full = render(d, size)
+            out.eraseColor(Color.TRANSPARENT)
+            // Light plate (art on a white tile): contrast with it. Dark or photo-like: brightness,
+            // so the picture reads as a monochrome image.
+            if (plateLum(full) > 0.6f) contrastGlyph(full, out) else brightnessGlyph(full, out)
+            full.recycle()
+        }
         maskSquircle(out)
         return out
+    }
+
+    private fun plateLum(b: Bitmap): Float {
+        val s = b.width
+        return listOf(0.12f to 0.12f, 0.88f to 0.12f, 0.12f to 0.88f, 0.88f to 0.88f).map { (x, y) ->
+            val p = b.getPixel((s * x).toInt(), (s * y).toInt())
+            (0.2126f * Color.red(p) + 0.7152f * Color.green(p) + 0.0722f * Color.blue(p)) / 255f
+        }.average().toFloat()
+    }
+
+    /** White glyph whose alpha follows each pixel's brightness (dark → clear, light → solid). */
+    private fun brightnessGlyph(src: Bitmap, out: Bitmap) {
+        val s = src.width
+        val px = IntArray(s * s)
+        src.getPixels(px, 0, s, 0, 0, s, s)
+        for (i in px.indices) {
+            val p = px[i]
+            val l = (0.2126f * ((p shr 16) and 255) + 0.7152f * ((p shr 8) and 255) + 0.0722f * (p and 255)) / 255f
+            val k = (0.15f + 0.85f * ((l - 0.1f) / 0.75f).coerceIn(0f, 1f))
+            px[i] = ((((p ushr 24) * k).toInt()) shl 24) or 0xFFFFFF
+        }
+        out.setPixels(px, 0, s, 0, 0, s, s)
+    }
+
+    /** Average opacity of the middle 70% of the icon, 0..1. */
+    private fun visibleShare(px: IntArray, size: Int): Float {
+        val lo = (size * 0.15f).toInt(); val hi = (size * 0.85f).toInt()
+        var sum = 0L; var n = 0
+        for (y in lo until hi) for (x in lo until hi) { sum += px[y * size + x] ushr 24; n++ }
+        return if (n == 0) 0f else sum / (255f * n)
     }
 
     /** The icon as a bitmap; a pre-shaped tile (see [expandTile]) comes back as a full square. */
