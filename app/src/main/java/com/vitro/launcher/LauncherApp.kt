@@ -22,6 +22,7 @@ class LauncherApp : Application() {
         prefs = Prefs(this)
         widgets = WidgetHostManager(this)
         apps = AppRepository(this)
+        apps.setIconPack(prefs.iconPack)
         wallpapers = WallpaperStore(this, prefs)
         state = LauncherState(this, prefs, apps)
     }

@@ -59,6 +59,10 @@ import com.vitro.launcher.MenuTarget
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.activity.compose.BackHandler
 
 @Composable
 fun AppLibraryPage(m: HomeMetrics) {
@@ -66,6 +70,22 @@ fun AppLibraryPage(m: HomeMetrics) {
     val prefs = LocalPrefs.current
     val apps by state.apps.apps.collectAsState()
     var searching by remember { mutableStateOf(false) }
+    // A–Z list without the keyboard, opened by pulling down on the categories (as on iOS).
+    var browsing by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val pull = remember {
+        object : NestedScrollConnection {
+            var acc = 0f
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                // Only what the categories could not scroll, i.e. a pull down at the top.
+                acc = if (available.y > 0f) acc + available.y else 0f
+                if (acc > with(density) { 56.dp.toPx() }) { acc = 0f; browsing = true }
+                return Offset.Zero
+            }
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity { acc = 0f; return androidx.compose.ui.unit.Velocity.Zero }
+        }
+    }
     var q by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val kb = LocalSoftwareKeyboardController.current
@@ -81,7 +101,7 @@ fun AppLibraryPage(m: HomeMetrics) {
     val cats = remember(apps, prefs.recents) { LibraryCategory.build(apps, prefs.suggestions()) }
 
     LaunchedEffect(searching) { if (searching) { delay(50); runCatching { focus.requestFocus() }; kb?.show() } }
-    LaunchedEffect(state.goHomeSignal, state.searchReset) { searching = false; q = ""; fm.clearFocus() }
+    LaunchedEffect(state.goHomeSignal, state.searchReset) { searching = false; browsing = false; q = ""; fm.clearFocus() }
 
     Column(
         Modifier
@@ -97,15 +117,16 @@ fun AppLibraryPage(m: HomeMetrics) {
                 })
                 if (!searching) Box(Modifier.matchParentSizeCompat().clickableNoRipple { searching = true })
             }
-            if (searching) {
+            if (searching || browsing) {
                 Spacer(Modifier.width(12.dp))
                 Text("Cancel", color = Color.White, fontSize = 17.sp, modifier = Modifier.clickableNoRipple {
-                    searching = false; q = ""; fm.clearFocus(); kb?.hide()
+                    searching = false; browsing = false; q = ""; fm.clearFocus(); kb?.hide()
                 })
             }
         }
         Spacer(Modifier.height(16.dp))
-        if (searching) {
+        BackHandler(searching || browsing) { searching = false; browsing = false; q = ""; fm.clearFocus(); kb?.hide() }
+        if (searching || browsing) {
             val list = if (q.isBlank()) apps else searchApps(apps, q)
             AlphaList(list, Modifier.widthIn(max = maxW).fillMaxWidth().imePadding()) { a ->
                 fm.clearFocus(); kb?.hide()
@@ -116,7 +137,7 @@ fun AppLibraryPage(m: HomeMetrics) {
                 val gap = if (profile.isTablet) 26.dp else 22.dp
                 val boxW = (maxWidth - 40.dp - gap * (cols - 1)) / cols
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = bottom + 24.dp),
+                    Modifier.fillMaxSize().nestedScroll(pull).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = bottom + 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     cats.chunked(cols).forEach { row ->

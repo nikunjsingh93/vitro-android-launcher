@@ -68,7 +68,8 @@ private fun renderStyle(iconStyle: Int) = when (iconStyle) { 1 -> 1; 2, 3 -> 2; 
 fun rememberIcon(key: String, iconStyle: Int = 0): ImageBitmap? {
     val repo: AppRepository = LauncherApp.instance.apps
     val rs = renderStyle(iconStyle)
-    val v by produceState(initialValue = repo.cachedIcon(key, rs), key, rs) { value = repo.icon(key, rs) }
+    val epoch = repo.iconEpoch
+    val v by produceState(initialValue = repo.cachedIcon(key, rs), key, rs, epoch) { value = repo.icon(key, rs) }
     return v
 }
 
@@ -120,6 +121,7 @@ fun IconImage(key: String, size: Dp, modifier: Modifier = Modifier) {
     Box(modifier.size(size).iconRim(liquid, if (style >= 2) 1.2f else 0.9f)) {
         when {
             img == null -> Box(Modifier.fillMaxSize().clip(SquircleShape).background(Color(0x33FFFFFF)))
+            LauncherApp.instance.apps.isPacked(key) -> Image(img, null, Modifier.fillMaxSize())
             style == 2 -> {
                 // Clear (iOS 26): milky glass in light mode, smoky glass in dark mode, dual-tone white glyph.
                 Box(Modifier.fillMaxSize().glass(SquircleShape, tint = if (dark) ClearDarkTint else ClearLightTint, frost = 0.8f))

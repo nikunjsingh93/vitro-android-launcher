@@ -166,7 +166,11 @@ private fun FolderContent(folder: HomeItem.Folder, m: HomeMetrics) {
                     )
                 }
             } else {
-                Text(folder.name, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(shadow = IOS.LabelShadow))
+                // Tap the name to rename, as on iOS.
+                Text(
+                    folder.name, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(shadow = IOS.LabelShadow),
+                    modifier = Modifier.clickableNoRipple { state.folderRenaming = true },
+                )
             }
             Spacer(Modifier.height(22.dp))
             Box(
@@ -214,7 +218,8 @@ private fun FolderAppCell(folder: HomeItem.Folder, key: String, m: HomeMetrics, 
     IconCell(
         m.icon, app.label, m.profile.labelSize,
         jiggleSeed = if (state.editMode) key else null, badge = 0,
-        pressed = pressed && !state.editMode, onMinus = null, hidden = hidden,
+        pressed = pressed && !state.editMode, hidden = hidden,
+        onMinus = if (state.editMode && !hidden) ({ askRemoveApp(state, app, null, folder.id) }) else null,
         modifier = Modifier
             .padding(top = 10.dp)
             .onGloballyPositioned { areaPos = it.positionInRoot() }
@@ -437,7 +442,8 @@ fun AlertOverlay() {
                         Text(it, color = ink, fontSize = 13.sp, textAlign = TextAlign.Center)
                     }
                 }
-                val horizontal = a.buttons.size == 2
+                // Side by side only when both labels are short, as iOS does.
+                val horizontal = a.buttons.size == 2 && a.buttons.all { it.text.length <= 12 }
                 Box(Modifier.fillMaxWidth().height(0.5.dp).background(sep))
                 if (horizontal) Row(Modifier.fillMaxWidth().height(44.dp)) {
                     a.buttons.forEachIndexed { i, b ->

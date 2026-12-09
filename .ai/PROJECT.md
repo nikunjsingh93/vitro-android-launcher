@@ -14,7 +14,8 @@ Xiaomi HyperOS launcher. It targets 11″ and 8″ tablets and phones. Main feat
 - Built-in widgets (Calendar, Clock, World Clock, Date & Time, Batteries, App Suggestions) and
   real Android app widgets (AppWidgetHost).
 - "Liquid Glass" material (AGSL refraction shader, Android 13+) with a Frosted fallback/option.
-- Icon styles: Auto, Light, Dark, Clear, Tinted; icon size setting.
+- Icon styles: Auto, Light, Dark, Clear, Tinted; icon size setting; third-party icon packs
+  (ADW/Nova format).
 - Light/dark appearance that follows the system by default.
 - Animations setting that follows Android's animator duration scale by default.
 - Customizable home swipe gestures (swipe down / swipe up → Search, Notifications, None).
@@ -46,6 +47,7 @@ app/src/main/java/com/vitro/launcher/
   Prefs.kt             SharedPreferences ("vitro") exposed as Compose state
   AppRepository.kt     App list, icon loading/rendering (dark plate removal, glyph styles)
   AppWidgets.kt        WidgetHostManager around AppWidgetHost
+  IconPacks.kt         Icon pack discovery and appfilter.xml loading
   Wallpapers.kt        Wallpaper bitmaps (sharp/soft/blurred) and accent color
   Motion.kt            Animation scale (system / on / off) for Compose and window transitions
   Gestures.kt          Notification shade expansion

@@ -2,18 +2,33 @@
 
 ## Last Updated
 
-- Date: 2026-12-05
+- Date: 2026-12-08
 - Agent: Claude Code (Claude Opus 5.5)
 
 ## Current State
 
-Version 1.6 (versionCode 9), published as a GitHub release. The release APK builds cleanly and is installed and set as the
+Version 1.7 (versionCode 10) in the repo, not yet released (1.6 is the latest GitHub release). Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- 1.7 (unreleased):
+  - Folders: tap the folder name to rename it (also outside edit mode); in edit mode apps
+    inside a folder show the − badge (Delete App / Remove from Home Screen, which takes it out of
+    the folder; the folder closes when one app or none is left).
+  - Page dots / Search pill: drag sideways to scrub through Home pages (one page per 32 dp, haptic
+    tick per page, also in edit mode); a tap on the pill still opens Search.
+  - App Library: pulling down at the top of the categories opens the A–Z list without the
+    keyboard (Cancel or Back closes it).
+  - Icon packs (`IconPacks.kt`): ADW/Nova/Go-format packs (appfilter.xml in res/xml or assets).
+    Settings → Glass & Icons → Icon Pack lists installed packs plus "Get Icon Packs…" (Play search).
+    Pack icons are drawn as they are in every icon style (`AppRepository.isPacked`); apps the pack
+    lacks go on its iconback/iconmask/iconupon when it has them, otherwise keep the normal style.
+    Changing the pack clears the icon cache and bumps `iconEpoch`.
+  - Alerts put two buttons side by side only when both labels are short ("Remove from Home
+    Screen" used to spill out of the alert).
 - 1.6: Weather's current temperature is corrected with a nearby official US station
   (`weather/data/Nws.kt`, api.weather.gov, free, no key). The model's temperature at the station
   at the time of the station's latest reading is compared with the reading, and that difference
@@ -127,6 +142,15 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
 
+Tenth pass (2026-12-08), 1.7 release build:
+
+- Alldocube: tap folder name → rename field and keyboard; edit mode → − badges on every app in
+  the folder, − on Files showed the remove alert (cancelled, nothing removed); scrubbed the dots
+  in edit mode to page 2 and back; App Library pull-down showed the A–Z list, keyboard hidden.
+- S26: dragging on the Search pill moved to page 2 and back.
+- Not tested: icon packs (no pack installed on any device), how the haptic tick feels, the
+  alert's stacked buttons after the fix, folder rename on the S26.
+
 Ninth pass (same day), 1.6 release build:
 
 - Installed 1.6 on the S26 and the tablet. On both, the Weather screen footer reads "Current
@@ -192,13 +216,15 @@ Not verified on device:
 
 ## Next Steps
 
-1. Ask the user whether "Now" matches local readings better. Then try Android Widgets → Match Icons in Clear and Tinted (Weather now shows live
+1. Have the user install an icon pack (any ADW/Nova-compatible one from Play) and check it in
+   Settings → Icon Pack, on Home, in folders and in the App Library. Then release 1.7.
+2. Ask the user whether "Now" matches local readings better. Then try Android Widgets → Match Icons in Clear and Tinted (Weather now shows live
    data on both devices).
-2. Confirm with the user that the notification shade no longer jitters on swipe down.
-3. Have the user try resizing the Samsung Weather widget (Home and Today).
-4. Consider drag-to-reorder in the Today view edit mode.
-5. Add a release keystore (kept outside the repo) and signing config via environment variables.
-6. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).
+3. Confirm with the user that the notification shade no longer jitters on swipe down.
+4. Have the user try resizing the Samsung Weather widget (Home and Today).
+5. Consider drag-to-reorder in the Today view edit mode.
+6. Add a release keystore (kept outside the repo) and signing config via environment variables.
+7. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).
 
 ## Additional Context
 

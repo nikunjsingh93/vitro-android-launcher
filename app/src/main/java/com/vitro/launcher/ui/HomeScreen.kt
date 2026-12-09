@@ -70,6 +70,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -129,15 +134,16 @@ fun openMenu(state: LauncherState, target: MenuTarget, anchor: Rect) {
     state.contextMenu = ContextMenuState(target, anchor, shortcuts)
 }
 
-fun askRemoveApp(state: LauncherState, app: AppInfo, itemId: String?) {
+fun askRemoveApp(state: LauncherState, app: AppInfo, itemId: String?, folderId: String? = null) {
     val buttons = buildList {
         if (state.apps.canUninstall(app)) add(AlertButton("Delete App", destructive = true) { state.apps.uninstall(app) })
-        if (itemId != null) add(AlertButton("Remove from Home Screen") { state.removeFromHome(itemId) })
+        if (folderId != null) add(AlertButton("Remove from Home Screen") { state.removeFromFolder(folderId, app.key) })
+        else if (itemId != null) add(AlertButton("Remove from Home Screen") { state.removeFromHome(itemId) })
         add(AlertButton("Cancel", bold = true))
     }
     state.alert = AlertState(
         "Remove “${app.label}”?",
-        if (itemId != null) "Removing from Home Screen will keep the app in your App Library." else "Deleting this app will also delete its data.",
+        if (itemId != null || folderId != null) "Removing from Home Screen will keep the app in your App Library." else "Deleting this app will also delete its data.",
         buttons,
     )
 }
@@ -190,6 +196,7 @@ fun LauncherRoot(onOpenSettings: () -> Unit) {
         val off = if (hasToday) 1 else 0
         val count = off + pages.size + if (hasLib) 1 else 0
         val pager = rememberPagerState(initialPage = off) { count }
+        val scope = rememberCoroutineScope()
         val libIndex = if (hasLib) off + pages.size else -1
 
         LaunchedEffect(pager.currentPage, pages.size) {
@@ -300,6 +307,7 @@ fun LauncherRoot(onOpenSettings: () -> Unit) {
                     ) {
                         PageIndicator(
                             pages = pages.size, current = pager.currentPage - off, scrolling = pager.isScrollInProgress,
+                            onScrub = { p -> scope.launch { pager.animateScrollToPage(off + p) } },
                             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = dockBottom + dockH + 4.dp).height(indicatorH),
                         )
                         Dock(metrics, Modifier.align(Alignment.BottomCenter).padding(bottom = dockBottom))
@@ -680,15 +688,53 @@ private fun RecentDockIcon(app: AppInfo, size: Dp) {
 
 // ------------------------------------------------------------------------------------------------ indicator & edit bar
 
+private val SCRUB_STEP = 32.dp
+
+/**
+ * Page dots, or the Search pill in their place when idle. Dragging sideways on either scrubs
+ * through the Home pages like iOS: one page per [SCRUB_STEP] of finger travel, with a haptic tick
+ * on each page change. A tap on the pill still opens Search.
+ */
 @Composable
-private fun PageIndicator(pages: Int, current: Int, scrolling: Boolean, modifier: Modifier) {
+private fun PageIndicator(pages: Int, current: Int, scrolling: Boolean, onScrub: (Int) -> Unit, modifier: Modifier) {
     val state = LocalState.current
     val prefs = LocalPrefs.current
-    val showPill = prefs.searchPill && !scrolling && !state.editMode && state.drag == null
+    val view = LocalView.current
+    var scrubbing by remember { mutableStateOf(false) }
+    val latestCurrent by rememberUpdatedState(current)
+    val latestPages by rememberUpdatedState(pages)
+    val scrubbingOrScrolling = scrolling || scrubbing
+    val showPill = prefs.searchPill && !scrubbingOrScrolling && !state.editMode && state.drag == null
     val pillA by animateFloatAsState(if (showPill) 1f else 0f, tween(if (showPill) 400 else 120, delayMillis = if (showPill) 450 else 0), label = "pill")
-    Box(modifier, contentAlignment = Alignment.Center) {
+    Box(
+        modifier
+            .pointerInput(Unit) {
+                var start = 0; var shown = 0; var acc = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { start = latestCurrent; shown = latestCurrent; acc = 0f; scrubbing = latestPages > 1 },
+                    onDragEnd = { scrubbing = false },
+                    onDragCancel = { scrubbing = false },
+                ) { ch, dx ->
+                    if (latestPages <= 1 || state.drag != null) return@detectHorizontalDragGestures
+                    ch.consume()
+                    acc += dx
+                    val target = (start + (acc / SCRUB_STEP.toPx()).toInt()).coerceIn(0, latestPages - 1)
+                    if (target != shown) {
+                        shown = target
+                        view.performHapticFeedback(
+                            if (android.os.Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK,
+                        )
+                        onScrub(target)
+                    }
+                }
+            }
+            // A wider, taller touch area than the dots themselves.
+            .padding(horizontal = 36.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         if (pages > 1 || !prefs.searchPill) Row(
-            Modifier.graphicsLayer { alpha = 1f - pillA }.glass(CircleShape, tint = Color.White.copy(alpha = if (scrolling) 0.15f else 0f)).padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.graphicsLayer { alpha = 1f - pillA; val s = if (scrubbing) 1.15f else 1f; scaleX = s; scaleY = s }
+                .glass(CircleShape, tint = Color.White.copy(alpha = if (scrubbingOrScrolling) 0.15f else 0f)).padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (i in 0 until pages) Box(

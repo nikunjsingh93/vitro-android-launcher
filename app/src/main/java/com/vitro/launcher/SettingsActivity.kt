@@ -178,11 +178,13 @@ class SettingsActivity : ComponentActivity() {
                         )
                     }
                     Divider()
+                    IconPackCell(prefs)
+                    Divider()
                     ToggleCell("Dark Dock & Folders", prefs.darkGlass) { prefs.darkGlass = it }
                     Divider()
                     SegmentedCell("Android Widgets", listOf("Own Look", "Match Icons"), prefs.appWidgetStyle) { prefs.appWidgetStyle = it }
                 }
-                Footer("Liquid Glass bends and reflects the wallpaper like iOS 26 (needs Android 13 or later; older versions use Frosted). Auto icons turn dark with dark appearance; Clear and Tinted icons sit on glass. Tinted uses the wallpaper's colour or one you pick. Built-in widgets always follow the icon style; Android widgets from other apps keep their own look unless you choose Match Icons (Clear and Tinted only).")
+                Footer("Liquid Glass bends and reflects the wallpaper like iOS 26 (needs Android 13 or later; older versions use Frosted). Auto icons turn dark with dark appearance; Clear and Tinted icons sit on glass. Tinted uses the wallpaper's colour or one you pick. An icon pack replaces app icons with the pack's own (shown as they are, in every icon style); install packs from Play, then pick one here. Built-in widgets always follow the icon style; Android widgets from other apps keep their own look unless you choose Match Icons (Clear and Tinted only).")
 
                 Header("Wallpaper")
                 Section {
@@ -281,7 +283,7 @@ class SettingsActivity : ComponentActivity() {
     }
 }
 
-private const val BuildConfigVersion = "1.6"
+private const val BuildConfigVersion = "1.7"
 
 /** iOS grouped-list colours, light or dark. */
 private object Pal {
@@ -361,6 +363,31 @@ private fun GradientStrip(colors: List<Color>, fraction: Float, onPick: (Float) 
             Modifier.offset(x = (maxWidth - knob) * fraction.coerceIn(0f, 1f), y = 2.dp).size(knob)
                 .shadow(3.dp, CircleShape).background(Color.White, CircleShape),
         )
+    }
+}
+
+/** Icon pack picker: the apps' own icons, installed packs, and a link to find packs on Play. */
+@Composable
+private fun IconPackCell(prefs: Prefs) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val packs = remember(open) { IconPacks.installed(ctx) }
+    val current = packs.firstOrNull { it.pkg == prefs.iconPack }?.label ?: "None"
+    Cell("Icon Pack", onClick = { open = !open }) { Text(current, color = Pal.secondary, fontSize = 17.sp) }
+    if (open) {
+        val choose: (String) -> Unit = { p -> prefs.iconPack = p; LauncherApp.instance.apps.setIconPack(p) }
+        (listOf(IconPacks.Pack("", "None (app icons)")) + packs).forEach { p ->
+            Divider()
+            Cell("    " + p.label, onClick = { choose(p.pkg) }) {
+                if (prefs.iconPack == p.pkg) Text("✓", color = Pal.blue, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Divider()
+        Cell("    Get Icon Packs…", color = Pal.blue, onClick = {
+            val q = android.net.Uri.encode("icon pack")
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=$q&c=apps"))) }
+                .onFailure { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/search?q=$q&c=apps"))) }
+        })
     }
 }
 

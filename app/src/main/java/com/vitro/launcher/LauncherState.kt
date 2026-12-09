@@ -346,6 +346,7 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
         val f = folder(folderId) ?: return
         layout = replaceItem(layout, folderId, f.copy(apps = f.apps - key))
         save()
+        if (f.apps.size <= 1 && openFolderId == folderId) closeFolder()
     }
 
     fun addToHome(app: AppInfo) {

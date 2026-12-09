@@ -28,6 +28,8 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.provider.Settings
 import android.util.LruCache
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +58,28 @@ class AppRepository(private val ctx: Context) {
     private val infos = HashMap<String, LauncherActivityInfo>()
 
     private val iconCache = LruCache<String, ImageBitmap>(400)
+
+    // ---- icon pack ----
+    @Volatile private var pack: IconPacks.Loaded? = null
+    private var packPkg = ""
+    private val packed = java.util.Collections.synchronizedSet(HashSet<String>())
+    /** Bumped when the icon pack changes, so icons on screen reload. */
+    var iconEpoch by androidx.compose.runtime.mutableIntStateOf(0); private set
+
+    /** True when [key]'s icon comes from the icon pack: drawn as is, without the style's glass or tint. */
+    fun isPacked(key: String) = key in packed
+
+    /** Switches to the icon pack [pkg] ("" = none). Loads off the main thread. */
+    fun setIconPack(pkg: String) {
+        packPkg = pkg
+        scope.launch {
+            val loaded = if (pkg.isEmpty()) null else withContext(Dispatchers.IO) { runCatching { IconPacks.Loaded(ctx, pkg) }.getOrNull() }
+            if (pkg != packPkg) return@launch
+            pack = loaded
+            packed.clear(); iconCache.evictAll()
+            iconEpoch++
+        }
+    }
     private var reloadJob: Job? = null
 
     init {
@@ -70,6 +94,7 @@ class AppRepository(private val ctx: Context) {
     }
 
     private fun scheduleReload(vararg changed: String) {
+        if (packPkg.isNotEmpty() && packPkg in changed) setIconPack(packPkg)
         changed.forEach { pkg -> iconCache.snapshot().keys.filter { it.startsWith("$pkg/") }.forEach { iconCache.remove(it) } }
         reloadJob?.cancel()
         reloadJob = scope.launch {
@@ -118,7 +143,15 @@ class AppRepository(private val ctx: Context) {
         return withContext(Dispatchers.IO) {
             val info = synchronized(infos) { infos[key] } ?: return@withContext null
             val d = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
-            var bmp = when (style) {
+            val p = pack
+            val fromPack = p?.let { runCatching { it.iconFor(info.componentName) }.getOrNull() }
+            var bmp = if (fromPack != null) {
+                packed += key
+                IconFactory.drawableToBitmap(fromPack, ICON_PX)
+            } else if (p != null && p.hasBack) {
+                packed += key
+                p.fit(IconFactory.render(d, ICON_PX), ICON_PX, info.componentName.packageName.hashCode())
+            } else when (style) {
                 1 -> IconFactory.renderDark(d, ICON_PX)
                 2 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = false, lift = glyphLift(info.componentName.packageName), mode = glyphMode(info.componentName.packageName))
                 3 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = true)
