@@ -7,21 +7,21 @@
 
 ## Current State
 
-Version 1.7.2 (versionCode 12), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
+Version 1.7.3 (versionCode 13), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
 
 ## Recently Completed
 
-- Unreleased (after 1.7.2): Clear/Tinted glyph fallback in `IconFactory.renderGlyph`. Some icons
+- 1.7.3 (released): Clear/Tinted glyph fallback in `IconFactory.renderGlyph`. Some icons
   came out as an empty tile: Most Wanted (a full-bleed dark photo) and ThinkRead (a purple book
   on a white tile, adaptive with no monochrome layer); the plate removal took everything away.
   If the finished glyph is under 4% visible (`visibleShare`, middle 70%), it is rebuilt from the
   normally rendered icon: `contrastGlyph` when the plate is light (`plateLum` > 0.6), else the
   new `brightnessGlyph` (alpha follows brightness, so photos read as monochrome pictures).
   Icons that already produced a glyph are unchanged.
-- Unreleased: `tileGlyph` plate estimate. On the S26, Samsung's theme hands ThinkRead over as a
+- 1.7.3 (released): `tileGlyph` plate estimate. On the S26, Samsung's theme hands ThinkRead over as a
   finished tile with the book zoomed to fill it, so the 14% corner samples land on the book and
   the glyph came out inverted (shaded grey book). When the four corner samples differ by more
   than 38/255 in luminance, the plate is now the most common colour on a ring 3% inside the
