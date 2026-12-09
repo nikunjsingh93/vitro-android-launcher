@@ -25,8 +25,10 @@ before version control, so there is no git history before it.
     pointer pass); a nested-scroll version failed on the S26 (Android 17) because zero-delta
     frames and stretch overscroll ate the leftover.
   - App Library list: iOS-style letter index on the right (`AlphaIndex`): only letters that have
-    apps, in a compact column centred vertically (user asked for that rather than A–Z across the
-    full height); touch or drag jumps to the letter, haptic tick per letter. Hidden while typing.
+    apps, centred vertically; each letter gets up to 28 dp (13 sp text), capped so the column is at
+    most ~85% of the list height (user found A–Z over the full height too stretched and 17 dp rows
+    too compact; approved this on both devices). Touch or drag jumps to the letter, haptic tick
+    per letter. Hidden while typing.
   - Settings → Home Screen → Free Placement (`Prefs.freePlacement`, off by default): every Home
     item is pinned to its cell when editing/dragging starts (`pinAllIfFree`), so moving or removing
     an icon never shifts others. In this mode nothing moves while the finger crosses the grid; the

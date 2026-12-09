@@ -215,9 +215,11 @@ private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, showIndex: Boolea
     val scope = rememberCoroutineScope()
     // Header item index per letter (each letter is a header item and a group item).
     val headerIndex = remember(grouped) { grouped.keys.withIndex().associate { (i, k) -> k to i * 2 } }
-    Box(modifier) {
-    // Only letters that have apps, as a compact column centred on the right edge.
-    if (showIndex && grouped.size > 1) AlphaIndex(grouped.keys.toList(), Modifier.align(Alignment.CenterEnd).width(28.dp)) { letter ->
+    BoxWithConstraints(modifier) {
+    // Only letters that have apps, centred on the right edge; each letter gets up to 28 dp so a
+    // short list stays comfortably spread out but never taller than ~85% of the list.
+    val rowH = (maxHeight * 0.85f / grouped.size.coerceAtLeast(1)).coerceIn(14.dp, 28.dp)
+    if (showIndex && grouped.size > 1) AlphaIndex(grouped.keys.toList(), rowH, Modifier.align(Alignment.CenterEnd).width(28.dp)) { letter ->
         headerIndex[letter]?.let { scope.launch { listState.scrollToItem(it) } }
     }
     LazyColumn(Modifier.fillMaxSize().padding(start = 20.dp, end = if (showIndex) 30.dp else 20.dp), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -261,7 +263,7 @@ private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, showIndex: Boolea
 
 /** iOS-style A–Z index: touch or drag along it to jump to that letter, with a tick per letter. */
 @Composable
-private fun AlphaIndex(letters: List<String>, modifier: Modifier, onPick: (String) -> Unit) {
+private fun AlphaIndex(letters: List<String>, rowH: Dp, modifier: Modifier, onPick: (String) -> Unit) {
     val view = LocalView.current
     var active by remember { mutableStateOf<String?>(null) }
     Column(
@@ -290,9 +292,9 @@ private fun AlphaIndex(letters: List<String>, modifier: Modifier, onPick: (Strin
     ) {
         letters.forEach { l ->
             Text(
-                l, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, textAlign = TextAlign.Center,
+                l, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, textAlign = TextAlign.Center,
                 color = if (l == active) Color.White else Color.White.copy(alpha = 0.7f),
-                modifier = Modifier.height(17.dp).wrapContentHeight().graphicsLayer { val k = if (l == active) 1.6f else 1f; scaleX = k; scaleY = k },
+                modifier = Modifier.height(rowH).wrapContentHeight().graphicsLayer { val k = if (l == active) 1.6f else 1f; scaleX = k; scaleY = k },
             )
         }
     }
