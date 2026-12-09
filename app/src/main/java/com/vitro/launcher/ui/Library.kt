@@ -63,7 +63,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.platform.LocalView
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -216,11 +216,9 @@ private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, showIndex: Boolea
     // Header item index per letter (each letter is a header item and a group item).
     val headerIndex = remember(grouped) { grouped.keys.withIndex().associate { (i, k) -> k to i * 2 } }
     Box(modifier) {
-    if (showIndex && grouped.isNotEmpty()) AlphaIndex(Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp).width(28.dp)) { letter ->
-        // Letters with no apps jump to the next letter that has some, as on iOS.
-        val order = { k: String -> INDEX_LETTERS.indexOf(k) }
-        val target = grouped.keys.firstOrNull { order(it) >= order(letter) } ?: grouped.keys.last()
-        headerIndex[target]?.let { scope.launch { listState.scrollToItem(it) } }
+    // Only letters that have apps, as a compact column centred on the right edge.
+    if (showIndex && grouped.size > 1) AlphaIndex(grouped.keys.toList(), Modifier.align(Alignment.CenterEnd).width(28.dp)) { letter ->
+        headerIndex[letter]?.let { scope.launch { listState.scrollToItem(it) } }
     }
     LazyColumn(Modifier.fillMaxSize().padding(start = 20.dp, end = if (showIndex) 30.dp else 20.dp), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         grouped.forEach { (letter, list) ->
@@ -261,18 +259,16 @@ private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, showIndex: Boolea
     }
 }
 
-private val INDEX_LETTERS = ('A'..'Z').map { it.toString() } + "#"
-
 /** iOS-style A–Z index: touch or drag along it to jump to that letter, with a tick per letter. */
 @Composable
-private fun AlphaIndex(modifier: Modifier, onPick: (String) -> Unit) {
+private fun AlphaIndex(letters: List<String>, modifier: Modifier, onPick: (String) -> Unit) {
     val view = LocalView.current
     var active by remember { mutableStateOf<String?>(null) }
     Column(
-        modifier.pointerInput(Unit) {
+        modifier.pointerInput(letters) {
             awaitEachGesture {
                 fun pick(y: Float) {
-                    val l = INDEX_LETTERS[(y / size.height * INDEX_LETTERS.size).toInt().coerceIn(0, INDEX_LETTERS.lastIndex)]
+                    val l = letters[(y / size.height * letters.size).toInt().coerceIn(0, letters.lastIndex)]
                     if (l != active) {
                         active = l
                         view.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
@@ -290,14 +286,13 @@ private fun AlphaIndex(modifier: Modifier, onPick: (String) -> Unit) {
                 active = null
             }
         },
-        verticalArrangement = Arrangement.SpaceEvenly,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        INDEX_LETTERS.forEach { l ->
+        letters.forEach { l ->
             Text(
-                l, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp,
+                l, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, textAlign = TextAlign.Center,
                 color = if (l == active) Color.White else Color.White.copy(alpha = 0.7f),
-                modifier = Modifier.graphicsLayer { val k = if (l == active) 1.6f else 1f; scaleX = k; scaleY = k },
+                modifier = Modifier.height(17.dp).wrapContentHeight().graphicsLayer { val k = if (l == active) 1.6f else 1f; scaleX = k; scaleY = k },
             )
         }
     }

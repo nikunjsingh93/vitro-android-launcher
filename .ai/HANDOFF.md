@@ -24,8 +24,9 @@ before version control, so there is no git history before it.
     keyboard (Cancel or Back closes it). The pull is read from the finger directly (Initial
     pointer pass); a nested-scroll version failed on the S26 (Android 17) because zero-delta
     frames and stretch overscroll ate the leftover.
-  - App Library list: iOS-style A–Z index on the right (`AlphaIndex`); touch or drag jumps to the
-    letter (next letter with apps if empty), haptic tick per letter. Hidden while typing a search.
+  - App Library list: iOS-style letter index on the right (`AlphaIndex`): only letters that have
+    apps, in a compact column centred vertically (user asked for that rather than A–Z across the
+    full height); touch or drag jumps to the letter, haptic tick per letter. Hidden while typing.
   - Settings → Home Screen → Free Placement (`Prefs.freePlacement`, off by default): every Home
     item is pinned to its cell when editing/dragging starts (`pinAllIfFree`), so moving or removing
     an icon never shifts others. In this mode nothing moves while the finger crosses the grid; the
@@ -150,6 +151,9 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Twelfth pass (2026-12-08): Alldocube, index shows only present letters, centred; dragging to G
+jumped to the G apps.
 
 Eleventh pass (2026-12-08), 1.7 release build:
 
