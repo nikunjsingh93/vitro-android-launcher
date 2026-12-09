@@ -635,7 +635,12 @@ object IconFactory {
             val ps = (-2..2).flatMap { dy -> (-2..2).map { dx -> px[(cy + dy).coerceIn(0, s - 1) * s + (cx + dx).coerceIn(0, s - 1)] } }
             return FloatArray(3) { ch -> ps.map { ((it shr (16 - 8 * ch)) and 255).toFloat() }.sorted()[12] }
         }
-        val q = listOf(patch(at, at), patch(1 - at, at), patch(at, 1 - at), patch(1 - at, 1 - at))
+        var q = listOf(patch(at, at), patch(1 - at, at), patch(at, 1 - at), patch(1 - at, 1 - at))
+        // Art that nearly fills the tile (Samsung themes zoom some icons) puts the corner samples on
+        // the art itself, and the glyph comes out inverted. When the corners disagree, take the
+        // plate as the most common colour on a ring just inside the tile edge instead.
+        val ql = q.map { LUM_W[0] * it[0] + LUM_W[1] * it[1] + LUM_W[2] * it[2] }
+        if (ql.max() - ql.min() > 38f) ringPlate(px, s)?.let { r -> q = List(4) { r } }
         val span = (1 - 2 * at) * s
         val d = FloatArray(s * s)
         val lum = FloatArray(s * s); val plum = FloatArray(s * s)
@@ -705,6 +710,24 @@ object IconFactory {
         val grow = (s * 0.03f).toInt()
         Canvas(out).drawBitmap(g, null, Rect(-grow, -grow, s + grow, s + grow), Paint(Paint.FILTER_BITMAP_FLAG))
         g.recycle()
+    }
+
+    /** Most common colour (32-level buckets, averaged) on the ring 3% inside the edge; null if none. */
+    private fun ringPlate(px: IntArray, s: Int): FloatArray? {
+        val i = (s * 0.03f).toInt()
+        val buckets = HashMap<Int, IntArray>() // key -> [count, r, g, b]
+        fun add(x: Int, y: Int) {
+            val p = px[y * s + x]
+            if ((p ushr 24) <= 200) return
+            val r = (p shr 16) and 255; val g = (p shr 8) and 255; val b = p and 255
+            val k = (r / 32) * 64 + (g / 32) * 8 + b / 32
+            val e = buckets.getOrPut(k) { IntArray(4) }
+            e[0]++; e[1] += r; e[2] += g; e[3] += b
+        }
+        for (x in 0 until s) { add(x, i); add(x, s - 1 - i) }
+        for (y in 0 until s) { add(i, y); add(s - 1 - i, y) }
+        val best = buckets.values.maxByOrNull { it[0] } ?: return null
+        return floatArrayOf(best[1].toFloat() / best[0], best[2].toFloat() / best[0], best[3].toFloat() / best[0])
     }
 
     /** Separable square min filter (erosion) of radius [r] on an s×s mask; outside counts as 0. */

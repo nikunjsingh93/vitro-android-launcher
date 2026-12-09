@@ -21,6 +21,11 @@ before version control, so there is no git history before it.
   normally rendered icon: `contrastGlyph` when the plate is light (`plateLum` > 0.6), else the
   new `brightnessGlyph` (alpha follows brightness, so photos read as monochrome pictures).
   Icons that already produced a glyph are unchanged.
+- Unreleased: `tileGlyph` plate estimate. On the S26, Samsung's theme hands ThinkRead over as a
+  finished tile with the book zoomed to fill it, so the 14% corner samples land on the book and
+  the glyph came out inverted (shaded grey book). When the four corner samples differ by more
+  than 38/255 in luminance, the plate is now the most common colour on a ring 3% inside the
+  edge (`ringPlate`). Tiles with consistent corners are unchanged.
 - 1.7.2 (released): fixes the keyboard, broken in 1.7.1. Search (pill, swipe down) and the
   App Library search box did not open the keyboard: the LauncherRoot focus block (`enter =
   Cancel`) also stopped text fields taking focus. It now cancels only while `Pad.active` (a
@@ -198,6 +203,9 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Nineteenth pass (2026-12-08), S26, Clear style: ThinkRead shows a white book (was an inverted
+grey one); Home and App Library icons otherwise look as before.
 
 Eighteenth pass (2026-12-08), Alldocube, Clear style: Most Wanted shows its cover art as a
 white monochrome picture and ThinkRead a solid white book, on Home and in the App Library list;
