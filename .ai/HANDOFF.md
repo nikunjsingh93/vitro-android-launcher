@@ -168,6 +168,13 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
 
+Fifteenth pass (2026-12-08), Alldocube: installed Arcticons 15.4.7 ("normal" APK from the
+official GitHub release, package com.donnnno.arcticons). Settings → Icon Pack listed it; after
+choosing it, Home, the dock, a folder and the App Library list showed its line icons. Apps it has
+no icon for (Mochu AI, Grain, GTA V, slot., File Explorer) keep their own icons, since Arcticons
+defines no iconback. Arcticons was left selected on the Alldocube. Not tested: a pack with
+iconback/iconmask, Dark/Clear/Tinted styles with a pack, packs on the S26.
+
 Fourteenth pass (2026-12-08), Alldocube: Show App Library as List on → library opens as the list
 (no Cancel), back at A after going Home; Manage Apps lists 45 apps; Hide on Aloha → "Hidden",
 gone from the App Library; Unhide → back and re-added to Home. Left on afterwards on the
@@ -266,8 +273,7 @@ Not verified on device:
 
 ## Next Steps
 
-1. Have the user install an icon pack (any ADW/Nova-compatible one from Play) and check it in
-   Settings → Icon Pack, on Home, in folders and in the App Library. Then release 1.7.
+1. Release 1.7 when the user asks (icon packs checked with Arcticons on the Alldocube).
 2. Ask the user whether "Now" matches local readings better. Then try Android Widgets → Match Icons in Clear and Tinted (Weather now shows live
    data on both devices).
 3. Confirm with the user that the notification shade no longer jitters on swipe down.
