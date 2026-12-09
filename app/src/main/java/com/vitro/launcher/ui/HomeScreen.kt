@@ -276,9 +276,10 @@ fun LauncherRoot(onOpenSettings: () -> Unit) {
                     .pointerInput(Unit) { rootDragWatcher(state, slop) }
                     // A controller key takes Android out of touch mode, which would hand Compose focus to
                     // the first focusable thing (on Today view) and scroll the pager there. The launcher
-                    // runs its own controller focus (Pad), so refuse that automatic entry; text fields
-                    // still take focus when asked directly.
-                    .focusProperties { @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) this.enter = { androidx.compose.ui.focus.FocusRequester.Cancel } }
+                    // runs its own controller focus (Pad), so refuse that automatic entry.
+                    // Only while a controller is in use: with touch, search fields must be able to take focus
+                    // (blocking always broke the keyboard in 1.7.1).
+                    .focusProperties { @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) this.enter = { if (Pad.active) androidx.compose.ui.focus.FocusRequester.Cancel else androidx.compose.ui.focus.FocusRequester.Default } }
                     .focusGroup(),
             ) {
                 // 1. wallpaper

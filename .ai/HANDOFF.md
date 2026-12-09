@@ -7,13 +7,17 @@
 
 ## Current State
 
-Version 1.7.1 (versionCode 11), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
+Version 1.7.2 (versionCode 12), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- 1.7.2 (released): fixes the keyboard, broken in 1.7.1. Search (pill, swipe down) and the
+  App Library search box did not open the keyboard: the LauncherRoot focus block (`enter =
+  Cancel`) also stopped text fields taking focus. It now cancels only while `Pad.active` (a
+  controller is in use; any touch clears it), so the touch-then-type path works again.
 - 1.7.1 (released):
   - Haptic (LONG_PRESS) whenever edit mode starts, via `LaunchedEffect(state.editMode)` in
     LauncherRoot (long press on the Home Screen, Edit Home Screen, or a drag).
@@ -187,6 +191,12 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Seventeenth pass (2026-12-08), 1.7.2, S26: tapping the Search pill and tapping the App Library
+search box both show the keyboard (`dumpsys input_method` mInputShown=true); D-pad presses stay
+on the Home page (focus ring on YT Music), and tapping Search afterwards still opens the keyboard.
+Swipe down on the S26 opens notifications (its swipe setting), so swipe-to-Search was not
+retested; it uses the same Spotlight focus path as the pill. The Alldocube was offline.
 
 Sixteenth pass (2026-12-08), 1.7.1, Alldocube, controller keys injected with `adb shell input
 gamepad keyevent`: first press shows the ring without moving; D-pad across Home and down into
