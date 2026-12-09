@@ -108,7 +108,8 @@ run.sh, shot.sh        Build/install and screenshot helpers (POSIX sh, use ADB_S
 - Clear and Tinted icon styles both render a white dual-tone glyph (no app colors), matching
   iOS 26 Clear; Tinted then colors it with the wallpaper accent.
 - Free placement uses per-item cell pins on top of iOS-style flow, so existing layouts keep
-  working and new apps still flow into free cells.
+  working and new apps still flow into free cells. The Free Placement setting pins everything
+  when rearranging starts and applies drops only on release, instead of a separate layout model.
 - Release builds are signed with the debug keystore of the build machine (no release keystore
   in the repo). Updating an installed APK requires the same key.
 

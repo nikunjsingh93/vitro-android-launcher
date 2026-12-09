@@ -29,6 +29,13 @@ class Prefs(context: Context) {
     private val _labels = bool("labels", true)
     var showLabels: Boolean get() = _labels.value; set(v) { _labels.value = v; sp.edit().putBoolean("labels", v).apply() }
 
+    /**
+     * Free placement: icons stay exactly where they are; moving or removing one never shifts the
+     * others (they are all pinned when rearranging starts). Off = iOS-style flow.
+     */
+    private val _freePlacement = bool("freePlacement", false)
+    var freePlacement: Boolean get() = _freePlacement.value; set(v) { _freePlacement.value = v; sp.edit().putBoolean("freePlacement", v).apply() }
+
     private val _searchPill = bool("searchPill", true)
     var searchPill: Boolean get() = _searchPill.value; set(v) { _searchPill.value = v; sp.edit().putBoolean("searchPill", v).apply() }
 

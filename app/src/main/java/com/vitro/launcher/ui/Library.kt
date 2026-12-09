@@ -59,9 +59,16 @@ import com.vitro.launcher.MenuTarget
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.BackHandler
 
 @Composable
@@ -72,18 +79,21 @@ fun AppLibraryPage(m: HomeMetrics) {
     var searching by remember { mutableStateOf(false) }
     // A–Z list without the keyboard, opened by pulling down on the categories (as on iOS).
     var browsing by remember { mutableStateOf(false) }
-    val density = LocalDensity.current
-    val pull = remember {
-        object : NestedScrollConnection {
-            var acc = 0f
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput) return Offset.Zero
-                // Only what the categories could not scroll, i.e. a pull down at the top.
-                acc = if (available.y > 0f) acc + available.y else 0f
-                if (acc > with(density) { 56.dp.toPx() }) { acc = 0f; browsing = true }
-                return Offset.Zero
+    val catScroll = rememberScrollState()
+    // Watches the finger directly (Initial pass, nothing consumed): a mostly vertical pull of
+    // 56 dp starting with the categories at the top. Nested-scroll leftovers were unreliable
+    // (stretch overscroll on the S26 swallowed them).
+    val pull = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val atTop = catScroll.value == 0
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) break
+                val d = c.position - down.position
+                if (atTop && d.y > 56.dp.toPx() && d.y > kotlin.math.abs(d.x) * 1.5f) { browsing = true; break }
             }
-            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity { acc = 0f; return androidx.compose.ui.unit.Velocity.Zero }
         }
     }
     var q by remember { mutableStateOf("") }
@@ -128,7 +138,7 @@ fun AppLibraryPage(m: HomeMetrics) {
         BackHandler(searching || browsing) { searching = false; browsing = false; q = ""; fm.clearFocus(); kb?.hide() }
         if (searching || browsing) {
             val list = if (q.isBlank()) apps else searchApps(apps, q)
-            AlphaList(list, Modifier.widthIn(max = maxW).fillMaxWidth().imePadding()) { a ->
+            AlphaList(list, Modifier.widthIn(max = maxW).fillMaxWidth().imePadding(), showIndex = !searching) { a ->
                 fm.clearFocus(); kb?.hide()
                 state.launch(a, null)
             }
@@ -137,7 +147,7 @@ fun AppLibraryPage(m: HomeMetrics) {
                 val gap = if (profile.isTablet) 26.dp else 22.dp
                 val boxW = (maxWidth - 40.dp - gap * (cols - 1)) / cols
                 Column(
-                    Modifier.fillMaxSize().nestedScroll(pull).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = bottom + 24.dp),
+                    Modifier.fillMaxSize().then(pull).verticalScroll(catScroll).padding(start = 20.dp, end = 20.dp, bottom = bottom + 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     cats.chunked(cols).forEach { row ->
@@ -195,13 +205,24 @@ private fun MiniCluster(apps: List<AppInfo>, size: Dp, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, onOpen: (AppInfo) -> Unit) {
+private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, showIndex: Boolean = false, onOpen: (AppInfo) -> Unit) {
     val state = LocalState.current
     val grouped = remember(apps) {
         apps.groupBy { a -> a.label.firstOrNull()?.uppercaseChar()?.let { if (it.isLetter()) it.toString() else "#" } ?: "#" }
             .toSortedMap(compareBy<String> { if (it == "#") "￿" else it })
     }
-    LazyColumn(modifier.padding(horizontal = 20.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // Header item index per letter (each letter is a header item and a group item).
+    val headerIndex = remember(grouped) { grouped.keys.withIndex().associate { (i, k) -> k to i * 2 } }
+    Box(modifier) {
+    if (showIndex && grouped.isNotEmpty()) AlphaIndex(Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp).width(28.dp)) { letter ->
+        // Letters with no apps jump to the next letter that has some, as on iOS.
+        val order = { k: String -> INDEX_LETTERS.indexOf(k) }
+        val target = grouped.keys.firstOrNull { order(it) >= order(letter) } ?: grouped.keys.last()
+        headerIndex[target]?.let { scope.launch { listState.scrollToItem(it) } }
+    }
+    LazyColumn(Modifier.fillMaxSize().padding(start = 20.dp, end = if (showIndex) 30.dp else 20.dp), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         grouped.forEach { (letter, list) ->
             item(key = "h$letter") {
                 Text(letter, color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 10.dp, bottom = 6.dp))
@@ -235,6 +256,49 @@ private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, onOpen: (AppInfo)
                     }
                 }
             }
+        }
+    }
+    }
+}
+
+private val INDEX_LETTERS = ('A'..'Z').map { it.toString() } + "#"
+
+/** iOS-style A–Z index: touch or drag along it to jump to that letter, with a tick per letter. */
+@Composable
+private fun AlphaIndex(modifier: Modifier, onPick: (String) -> Unit) {
+    val view = LocalView.current
+    var active by remember { mutableStateOf<String?>(null) }
+    Column(
+        modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                fun pick(y: Float) {
+                    val l = INDEX_LETTERS[(y / size.height * INDEX_LETTERS.size).toInt().coerceIn(0, INDEX_LETTERS.lastIndex)]
+                    if (l != active) {
+                        active = l
+                        view.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
+                        onPick(l)
+                    }
+                }
+                val down = awaitFirstDown()
+                down.consume(); pick(down.position.y)
+                while (true) {
+                    val e = awaitPointerEvent()
+                    val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!c.pressed) break
+                    c.consume(); pick(c.position.y)
+                }
+                active = null
+            }
+        },
+        verticalArrangement = Arrangement.SpaceEvenly,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        INDEX_LETTERS.forEach { l ->
+            Text(
+                l, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp,
+                color = if (l == active) Color.White else Color.White.copy(alpha = 0.7f),
+                modifier = Modifier.graphicsLayer { val k = if (l == active) 1.6f else 1f; scaleX = k; scaleY = k },
+            )
         }
     }
 }

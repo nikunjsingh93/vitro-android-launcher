@@ -294,7 +294,15 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
         contextMenu = null
         if (editMode) return
         editMode = true
-        layout = normalize(layout)
+        layout = normalize(pinAllIfFree(layout))
+    }
+
+    /** With [Prefs.freePlacement], pins every Home item to its current cell so nothing reflows. */
+    private fun pinAllIfFree(l: HomeLayout): HomeLayout {
+        if (!prefs.freePlacement) return l
+        val pos = l.pos.toMutableMap()
+        for (page in l.pages) for (p in placeItems(page, cols, rows, l.pos).first) pos[p.item.id] = p.x to p.y
+        return l.copy(pos = pos)
     }
 
     fun exitEditMode() {
@@ -338,7 +346,7 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
     fun removeFromHome(itemId: String) {
         val item = (layout.pages.flatten() + layout.dock).firstOrNull { it.id == itemId }
         if (item is HomeItem.Widget && item.isAppWidget) LauncherApp.instance.widgets.delete(item.appWidgetId)
-        layout = normalize(removeItem(layout, itemId))
+        layout = normalize(removeItem(pinAllIfFree(layout), itemId))
         save()
     }
 
@@ -471,6 +479,7 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
     fun startDrag(item: HomeItem, touchOffset: Offset, size: androidx.compose.ui.geometry.Size, pos: Offset, fromFolder: String? = null) {
         contextMenu = null
         if (!editMode) { editMode = true }
+        layout = pinAllIfFree(layout)
         drag = DragState(item, touchOffset, size, fromFolder)
         dragPos = pos
         hoverFolderTarget = null
@@ -552,6 +561,8 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
         }
         // Two single-cell items trade places; anything involving a widget reorders the flow instead.
         if (d.item !is HomeItem.Widget && hit.item !is HomeItem.Widget) return Target.Cell(page, hit.x, hit.y, hit.item.id)
+        // Free placement never reflows the page; drop on an empty spot instead.
+        if (prefs.freePlacement) return null
         return Target.PageIndex(page, items.indexOfFirst { it.id == hit.item.id })
     }
 
@@ -578,7 +589,9 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
             }
             is Target.LeaveFolder -> if (dwell > 200) leaveFolder(d)
             is Target.PageIndex -> if (dwell > 260) moveTo(d.item, t)
-            is Target.Cell -> if (dwell > (if (t.swapWith == null) 120 else 260)) moveTo(d.item, t)
+            // Free placement: nothing moves while the finger passes over the grid; the cell under
+            // the finger is applied on release (endDrag), so crossing icons never swaps them.
+            is Target.Cell -> if (!prefs.freePlacement && dwell > (if (t.swapWith == null) 120 else 260)) moveTo(d.item, t)
             is Target.DockIndex -> if (dwell > 200) moveTo(d.item, t)
             is Target.FolderIndex -> if (dwell > 110) {
                 val f = folder(d.fromFolder) ?: return
@@ -644,6 +657,17 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
 
     fun endDrag() {
         val d = drag ?: return
+        if (prefs.freePlacement && hoverFolderTarget == null) when (val t = computeTarget(d)) {
+            is Target.Cell -> moveTo(d.item, t)
+            // Released on an icon without resting (no folder yet): the two trade places.
+            is Target.FolderHover -> {
+                val page = currentHomePage
+                if (d.item !is HomeItem.Widget && page in layout.pages.indices)
+                    placeItems(layout.pages[page], cols, rows, layout.pos).first.firstOrNull { it.item.id == t.id }
+                        ?.let { moveTo(d.item, Target.Cell(page, it.x, it.y, t.id)) }
+            }
+            else -> {}
+        }
         val target = hoverFolderTarget
         if (target != null && d.item is HomeItem.App && d.fromFolder == null) {
             val withoutDragged = removeItem(layout, d.item.id)

@@ -21,7 +21,16 @@ before version control, so there is no git history before it.
   - Page dots / Search pill: drag sideways to scrub through Home pages (one page per 32 dp, haptic
     tick per page, also in edit mode); a tap on the pill still opens Search.
   - App Library: pulling down at the top of the categories opens the A–Z list without the
-    keyboard (Cancel or Back closes it).
+    keyboard (Cancel or Back closes it). The pull is read from the finger directly (Initial
+    pointer pass); a nested-scroll version failed on the S26 (Android 17) because zero-delta
+    frames and stretch overscroll ate the leftover.
+  - App Library list: iOS-style A–Z index on the right (`AlphaIndex`); touch or drag jumps to the
+    letter (next letter with apps if empty), haptic tick per letter. Hidden while typing a search.
+  - Settings → Home Screen → Free Placement (`Prefs.freePlacement`, off by default): every Home
+    item is pinned to its cell when editing/dragging starts (`pinAllIfFree`), so moving or removing
+    an icon never shifts others. In this mode nothing moves while the finger crosses the grid; the
+    cell under the finger is applied on release (empty cell → move, icon → swap; resting on an icon
+    still makes a folder). Widgets are not reflowed either.
   - Icon packs (`IconPacks.kt`): ADW/Nova/Go-format packs (appfilter.xml in res/xml or assets).
     Settings → Glass & Icons → Icon Pack lists installed packs plus "Get Icon Packs…" (Play search).
     Pack icons are drawn as they are in every icon style (`AppRepository.isPacked`); apps the pack
@@ -141,6 +150,17 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Eleventh pass (2026-12-08), 1.7 release build:
+
+- S26: App Library pull-down opens the A–Z list (failed before the fix); dragging the index to S
+  jumped to the S apps.
+- Alldocube: turned Free Placement on; dragged Play Books across the page to an empty cell → only
+  it moved, gap left; quick drop of Keep Notes onto Gemini → they swapped; layout unchanged after
+  Done. Earlier drag tests (before the release-only fix) reshuffled some icons on the Alldocube's
+  first page.
+- Not tested: Free Placement off (code paths unchanged), Free Placement on the S26, widgets in
+  Free Placement, the index on the Alldocube.
 
 Tenth pass (2026-12-08), 1.7 release build:
 

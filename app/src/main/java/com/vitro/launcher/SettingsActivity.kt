@@ -233,13 +233,15 @@ class SettingsActivity : ComponentActivity() {
                     Divider()
                     StepperCell("Rows", prefs.rows, listOf(0, 4, 5, 6, 7, 8)) { prefs.rows = it }
                     Divider()
+                    ToggleCell("Free Placement", prefs.freePlacement) { prefs.freePlacement = it }
+                    Divider()
                     ToggleCell("Show App Names", prefs.showLabels) { prefs.showLabels = it }
                     Divider()
                     ToggleCell("Show Search Button", prefs.searchPill) { prefs.searchPill = it }
                     Divider()
                     ToggleCell("Add New Apps to Home Screen", prefs.newAppsToHome) { prefs.newAppsToHome = it }
                 }
-                Footer("Rows and columns are for portrait; tablets swap them in landscape. Auto picks the best fit for this screen.")
+                Footer("Rows and columns are for portrait; tablets swap them in landscape. Auto picks the best fit for this screen. With Free Placement, moving or removing an icon leaves the others exactly where they are, with gaps allowed.")
 
                 Header("Pages")
                 Section {
