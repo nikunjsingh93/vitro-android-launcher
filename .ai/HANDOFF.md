@@ -39,6 +39,8 @@ before version control, so there is no git history before it.
     Pack icons are drawn as they are in every icon style (`AppRepository.isPacked`); apps the pack
     lacks go on its iconback/iconmask/iconupon when it has them, otherwise keep the normal style.
     Changing the pack clears the icon cache and bumps `iconEpoch`.
+  - Haptic long-press feedback whenever a context menu opens (`ContextMenuOverlay`, keyed on the
+    menu state, so icons, folders, widgets and App Library entries all get it).
   - Alerts put two buttons side by side only when both labels are short ("Remove from Home
     Screen" used to spill out of the alert).
 - 1.6: Weather's current temperature is corrected with a nearby official US station
@@ -153,6 +155,10 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Thirteenth pass (2026-12-08): S26, long-press on YT Music opened the menu and
+`dumpsys vibrator_manager` logged `performHapticFeedback(constant=0)` from com.vitro.launcher.
+The user approved the spread-out letter index on both devices.
 
 Twelfth pass (2026-12-08): Alldocube, index shows only present letters, centred; dragging to G
 jumped to the G apps.

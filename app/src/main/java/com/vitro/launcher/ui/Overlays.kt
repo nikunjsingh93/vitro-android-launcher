@@ -351,6 +351,9 @@ fun ContextMenuOverlay(m: HomeMetrics) {
     val cm = state.contextMenu
     var last by remember { mutableStateOf<ContextMenuState?>(null) }
     if (cm != null) last = cm
+    // Haptic "thunk" each time a context menu opens (long press on an icon, folder or widget).
+    val view = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(cm) { if (cm != null) view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
     val density = LocalDensity.current
     val screen = LocalScreenPx.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
