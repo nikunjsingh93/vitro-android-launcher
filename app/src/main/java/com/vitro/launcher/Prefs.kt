@@ -51,6 +51,10 @@ class Prefs(context: Context) {
     private val _library = bool("library", true)
     var appLibrary: Boolean get() = _library.value; set(v) { _library.value = v; sp.edit().putBoolean("library", v).apply() }
 
+    /** App Library opens as the A–Z list instead of the category grid. */
+    private val _libraryList = bool("libraryList", false)
+    var libraryList: Boolean get() = _libraryList.value; set(v) { _libraryList.value = v; sp.edit().putBoolean("libraryList", v).apply() }
+
     private val _dockRecents = bool("dockRecents", true)
     var dockRecents: Boolean get() = _dockRecents.value; set(v) { _dockRecents.value = v; sp.edit().putBoolean("dockRecents", v).apply() }
 

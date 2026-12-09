@@ -136,7 +136,8 @@ fun AppLibraryPage(m: HomeMetrics) {
         }
         Spacer(Modifier.height(16.dp))
         BackHandler(searching || browsing) { searching = false; browsing = false; q = ""; fm.clearFocus(); kb?.hide() }
-        if (searching || browsing) {
+        // "Show App Library as List" makes the A–Z list the normal view (no Cancel, nothing to close).
+        if (searching || browsing || prefs.libraryList) {
             val list = if (q.isBlank()) apps else searchApps(apps, q)
             AlphaList(list, Modifier.widthIn(max = maxW).fillMaxWidth().imePadding(), showIndex = !searching) { a ->
                 fm.clearFocus(); kb?.hide()
@@ -211,8 +212,11 @@ private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, showIndex: Boolea
         apps.groupBy { a -> a.label.firstOrNull()?.uppercaseChar()?.let { if (it.isLetter()) it.toString() else "#" } ?: "#" }
             .toSortedMap(compareBy<String> { if (it == "#") "￿" else it })
     }
-    val listState = rememberLazyListState()
+    // Not saveable: the pager would restore an old scroll position when the page comes back.
+    val listState = remember { androidx.compose.foundation.lazy.LazyListState() }
     val scope = rememberCoroutineScope()
+    // Back at the top after going Home, as with the category grid.
+    LaunchedEffect(state.goHomeSignal, state.searchReset) { listState.scrollToItem(0) }
     // Header item index per letter (each letter is a header item and a group item).
     val headerIndex = remember(grouped) { grouped.keys.withIndex().associate { (i, k) -> k to i * 2 } }
     BoxWithConstraints(modifier) {

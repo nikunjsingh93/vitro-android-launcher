@@ -474,6 +474,18 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
 
     fun isOnHome(key: String) = key in layout.allAppKeys()
 
+    /** Takes every Home/dock/folder copy of the app off the Home Screen (it stays in the App Library). */
+    fun removeAppFromHome(key: String) {
+        val l = pinAllIfFree(layout)
+        fun keep(i: HomeItem): HomeItem? = when (i) {
+            is HomeItem.App -> i.takeIf { it.appKey != key }
+            is HomeItem.Folder -> i.copy(apps = i.apps - key)
+            else -> i
+        }
+        layout = normalize(l.copy(pages = l.pages.map { p -> p.mapNotNull(::keep) }, dock = l.dock.mapNotNull(::keep)))
+        save()
+    }
+
     // ------------------------------------------------------------------ drag & drop
 
     fun startDrag(item: HomeItem, touchOffset: Offset, size: androidx.compose.ui.geometry.Size, pos: Offset, fromFolder: String? = null) {

@@ -39,6 +39,18 @@ before version control, so there is no git history before it.
     Pack icons are drawn as they are in every icon style (`AppRepository.isPacked`); apps the pack
     lacks go on its iconback/iconmask/iconupon when it has them, otherwise keep the normal style.
     Changing the pack clears the icon cache and bumps `iconEpoch`.
+  - Settings → Pages → Show App Library as List (`Prefs.libraryList`): the A–Z list is the normal
+    App Library view. The list scrolls back to the top after going Home (its LazyListState is
+    deliberately not saveable; the pager would restore an old position).
+  - Hidden apps (`AppRepository.hidden`, SharedPreferences "hiddenApps"): `apps` is the visible
+    list everything else uses; `allApps` includes hidden ones. Hidden apps drop off Home (via the
+    usual removeMissing), the App Library and Search; unhiding counts as a new app, so with "Add New
+    Apps to Home Screen" on it goes back on Home (at the end, not into its old folder).
+  - Settings → Apps → Manage Apps (`ManageAppsScreen` in SettingsActivity): every app with search,
+    status (On Home Screen / App Library only / Hidden, hidden first), and per-app actions: Add to
+    Home / Remove from Home (`LauncherState.removeAppFromHome`, also takes it out of folders), Hide /
+    Unhide, Info, Uninstall. Getting a removed app back was already possible: long press it in the
+    App Library → Add to Home Screen.
   - Haptic long-press feedback whenever a context menu opens (`ContextMenuOverlay`, keyed on the
     menu state, so icons, folders, widgets and App Library entries all get it).
   - Alerts put two buttons side by side only when both labels are short ("Remove from Home
@@ -155,6 +167,12 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Fourteenth pass (2026-12-08), Alldocube: Show App Library as List on → library opens as the list
+(no Cancel), back at A after going Home; Manage Apps lists 45 apps; Hide on Aloha → "Hidden",
+gone from the App Library; Unhide → back and re-added to Home. Left on afterwards on the
+Alldocube: Free Placement and Show App Library as List (user can switch them off). Not tested on
+the S26.
 
 Thirteenth pass (2026-12-08): S26, long-press on YT Music opened the menu and
 `dumpsys vibrator_manager` logged `performHapticFeedback(constant=0)` from com.vitro.launcher.

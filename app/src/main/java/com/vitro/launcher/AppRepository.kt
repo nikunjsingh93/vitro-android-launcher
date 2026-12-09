@@ -52,9 +52,31 @@ class AppRepository(private val ctx: Context) {
     private val userManager = ctx.getSystemService(UserManager::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /** Visible apps: everything the launcher shows (hidden apps left out). */
     private val _apps = MutableStateFlow<List<AppInfo>>(emptyList())
     val apps: StateFlow<List<AppInfo>> = _apps
+    /** Every launchable app, hidden ones included (Settings → Manage Apps). */
+    private val _all = MutableStateFlow<List<AppInfo>>(emptyList())
+    val allApps: StateFlow<List<AppInfo>> = _all
+    /** All apps by key, hidden ones included. */
     @Volatile var byKey: Map<String, AppInfo> = emptyMap(); private set
+
+    // ---- hidden apps: left out of Home, App Library and Search ----
+    private val sp = ctx.getSharedPreferences("vitro", Context.MODE_PRIVATE)
+    private val _hidden = MutableStateFlow(sp.getStringSet("hiddenApps", emptySet())!!.toSet())
+    val hidden: StateFlow<Set<String>> = _hidden
+
+    fun setHidden(key: String, hide: Boolean) {
+        val s = if (hide) _hidden.value + key else _hidden.value - key
+        _hidden.value = s
+        sp.edit().putStringSet("hiddenApps", s).apply()
+        publish()
+    }
+
+    private fun publish() {
+        val h = _hidden.value
+        _apps.value = _all.value.filter { it.key !in h }
+    }
     private val infos = HashMap<String, LauncherActivityInfo>()
 
     private val iconCache = LruCache<String, ImageBitmap>(400)
@@ -101,7 +123,8 @@ class AppRepository(private val ctx: Context) {
             delay(if (_apps.value.isEmpty()) 0 else 250)
             val list = withContext(Dispatchers.IO) { loadApps() }
             byKey = list.associateBy { it.key }
-            _apps.value = list
+            _all.value = list
+            publish()
         }
     }
 

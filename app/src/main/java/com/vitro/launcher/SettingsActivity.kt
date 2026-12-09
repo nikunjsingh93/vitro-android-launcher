@@ -51,6 +51,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,6 +112,7 @@ class SettingsActivity : ComponentActivity() {
         }
         var applySystem by remember { mutableStateOf(true) }
         var confirmReset by remember { mutableStateOf(false) }
+        var manageApps by remember { mutableStateOf(false) }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) app.wallpapers.chooseCustom(uri, applySystem)
         }
@@ -123,6 +126,11 @@ class SettingsActivity : ComponentActivity() {
             }
         }
 
+        if (manageApps) {
+            androidx.activity.compose.BackHandler { manageApps = false }
+            ManageAppsScreen(insets) { manageApps = false }
+            return
+        }
         Box(Modifier.fillMaxSize().background(Pal.bg), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
@@ -243,12 +251,22 @@ class SettingsActivity : ComponentActivity() {
                 }
                 Footer("Rows and columns are for portrait; tablets swap them in landscape. Auto picks the best fit for this screen. With Free Placement, moving or removing an icon leaves the others exactly where they are, with gaps allowed.")
 
+                Header("Apps")
+                Section {
+                    Cell("Manage Apps", onClick = { manageApps = true }) { Text("›", color = Color(0xFFC4C4C7), fontSize = 20.sp) }
+                }
+                Footer("Hide apps, put them back on the Home Screen, or uninstall them. Hidden apps don't show on the Home Screen, in the App Library or in Search.")
+
                 Header("Pages")
                 Section {
                     ToggleCell("Today View", prefs.todayView) { prefs.todayView = it }
                     Divider()
                     ToggleCell("App Library", prefs.appLibrary) { prefs.appLibrary = it }
                     Divider()
+                    if (prefs.appLibrary) {
+                        ToggleCell("Show App Library as List", prefs.libraryList) { prefs.libraryList = it }
+                        Divider()
+                    }
                     ToggleCell("Show Recent Apps in Dock", prefs.dockRecents) { prefs.dockRecents = it }
                 }
 
@@ -415,6 +433,87 @@ private fun SegmentedCell(title: String, options: List<String>, selected: Int, o
             }
         }
     }
+}
+
+/** Settings → Manage Apps: every app with Home Screen, hide and uninstall actions. */
+@Composable
+private fun ManageAppsScreen(insets: androidx.compose.foundation.layout.PaddingValues, onBack: () -> Unit) {
+    val app = LauncherApp.instance
+    val repo = app.apps
+    val all by repo.allApps.collectAsState()
+    val hidden by repo.hidden.collectAsState()
+    var q by remember { mutableStateOf("") }
+    var open by remember { mutableStateOf<String?>(null) }
+    val list = all.filter { q.isBlank() || it.label.contains(q, ignoreCase = true) }
+        .sortedWith(compareBy({ it.key !in hidden }, { it.label.lowercase() }))
+    Box(Modifier.fillMaxSize().background(Pal.bg), contentAlignment = Alignment.TopCenter) {
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.widthIn(max = 680.dp).fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 32.dp, start = 16.dp, end = 16.dp,
+            ),
+        ) {
+            item {
+                Text("‹ Settings", color = Pal.blue, fontSize = 17.sp, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 8.dp, horizontal = 4.dp))
+                Text("Manage Apps", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Pal.text, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+                androidx.compose.foundation.text.BasicTextField(
+                    q, { q = it }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Pal.text, fontSize = 17.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Pal.blue),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Pal.fill).padding(horizontal = 12.dp, vertical = 10.dp),
+                    decorationBox = { inner -> Box { if (q.isEmpty()) Text("Search apps", color = Pal.secondary, fontSize = 17.sp); inner() } },
+                )
+                Text("${all.size} apps · ${hidden.count { k -> all.any { it.key == k } }} hidden", fontSize = 13.sp, color = Pal.secondary, modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
+            }
+            items(list, key = { it.key }) { a ->
+                val isHidden = a.key in hidden
+                val onHome = app.state.isOnHome(a.key)
+                Column(Modifier.fillMaxWidth().background(Pal.cell)) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { open = if (open == a.key) null else a.key }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val icon by androidx.compose.runtime.produceState(repo.cachedIcon(a.key), a.key) { value = repo.icon(a.key) }
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))) {
+                            icon?.let { Image(it, null, Modifier.fillMaxSize(), alpha = if (isHidden) 0.45f else 1f) }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(a.label, fontSize = 17.sp, color = Pal.text, maxLines = 1)
+                            Text(
+                                when { isHidden -> "Hidden"; onHome -> "On Home Screen"; else -> "App Library only" },
+                                fontSize = 13.sp, color = if (isHidden) Color(0xFFFF9F0A) else Pal.secondary,
+                            )
+                        }
+                        Text(if (open == a.key) "⌃" else "⌄", color = Pal.secondary, fontSize = 18.sp)
+                    }
+                    if (open == a.key) {
+                        Row(Modifier.fillMaxWidth().padding(start = 66.dp, end = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (!isHidden) {
+                                if (onHome) AppAction("Remove from Home") { app.state.removeAppFromHome(a.key) }
+                                else AppAction("Add to Home") { app.state.addToHome(a) }
+                            }
+                            AppAction(if (isHidden) "Unhide" else "Hide") {
+                                if (!isHidden) app.state.removeAppFromHome(a.key)
+                                repo.setHidden(a.key, !isHidden)
+                            }
+                            AppAction("Info") { repo.openAppInfo(a) }
+                            if (repo.canUninstall(a)) AppAction("Uninstall", Color(0xFFFF3B30)) { repo.uninstall(a) }
+                        }
+                    }
+                    Divider()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppAction(text: String, color: Color = Pal.blue, onClick: () -> Unit) {
+    Text(
+        text, color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Pal.fill).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+    )
 }
 
 @Composable
