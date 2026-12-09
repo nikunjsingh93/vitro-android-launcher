@@ -88,6 +88,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // ---- game controller: D-pad/stick/buttons drive the launcher; any touch hides the focus ring.
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (com.vitro.launcher.ui.Pad.onKey(event) { onBackPressedDispatcher.onBackPressed() }) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
+        if (com.vitro.launcher.ui.Pad.onMotion(ev)) return true
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) com.vitro.launcher.ui.Pad.onTouch()
+        return super.dispatchTouchEvent(ev)
+    }
+
     private lateinit var recomposer: Recomposer
     private lateinit var composeScope: CoroutineScope
 

@@ -303,7 +303,7 @@ class SettingsActivity : ComponentActivity() {
     }
 }
 
-private const val BuildConfigVersion = "1.7"
+private const val BuildConfigVersion = "1.7.1"
 
 /** iOS grouped-list colours, light or dark. */
 private object Pal {

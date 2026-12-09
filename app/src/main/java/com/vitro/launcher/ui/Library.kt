@@ -30,6 +30,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,6 +114,13 @@ fun AppLibraryPage(m: HomeMetrics) {
     val cats = remember(apps, prefs.recents) { LibraryCategory.build(apps, prefs.suggestions()) }
 
     LaunchedEffect(searching) { if (searching) { delay(50); runCatching { focus.requestFocus() }; kb?.show() } }
+    // While typing in the search field the controller drives the keyboard, not the launcher.
+    LaunchedEffect(searching) { Pad.textInput = searching }
+    val screenH = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    DisposableEffect(catScroll) {
+        Pad.scrollers[Pad.Layer.LIBRARY] = { f -> catScroll.animateScrollBy(f * screenH) }
+        onDispose { }
+    }
     LaunchedEffect(state.goHomeSignal, state.searchReset) { searching = false; browsing = false; q = ""; fm.clearFocus() }
 
     Column(
@@ -177,9 +187,9 @@ private fun CategoryBox(c: LibraryCategory, w: Dp, m: HomeMetrics) {
                     for (col in 0 until 2) {
                         val i = r * 2 + col
                         when {
-                            i < 3 || c.allLarge || c.apps.size <= 4 -> c.apps.getOrNull(i)?.let { LibraryAppCell(it, big, m.profile.labelSize, showLabel = false) }
+                            i < 3 || c.allLarge || c.apps.size <= 4 -> c.apps.getOrNull(i)?.let { LibraryAppCell(it, big, m.profile.labelSize, showLabel = false, padId = "g:${c.name}:${it.key}", padLayer = Pad.Layer.LIBRARY) }
                                 ?: Spacer(Modifier.size(big))
-                            else -> MiniCluster(c.apps.drop(3).take(4), big) { state.openCategory = c }
+                            else -> MiniCluster(c.apps.drop(3).take(4), big, "gm:" + c.name) { state.openCategory = c }
                         }
                     }
                 }
@@ -195,10 +205,10 @@ private fun CategoryBox(c: LibraryCategory, w: Dp, m: HomeMetrics) {
 }
 
 @Composable
-private fun MiniCluster(apps: List<AppInfo>, size: Dp, onClick: () -> Unit) {
+private fun MiniCluster(apps: List<AppInfo>, size: Dp, padId: String, onClick: () -> Unit) {
     val g = size * 0.1f
     val s = (size - g) / 2
-    Column(Modifier.size(size).clickableNoRipple(onClick), verticalArrangement = Arrangement.spacedBy(g)) {
+    Column(Modifier.size(size).padTarget(padId, Pad.Layer.LIBRARY, size * 0.2f, onActivate = onClick).clickableNoRipple(onClick), verticalArrangement = Arrangement.spacedBy(g)) {
         for (r in 0 until 2) Row(horizontalArrangement = Arrangement.spacedBy(g)) {
             for (c in 0 until 2) apps.getOrNull(r * 2 + c)?.let { IconImage(it.key, s) } ?: Spacer(Modifier.size(s))
         }
@@ -217,6 +227,13 @@ private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, showIndex: Boolea
     val scope = rememberCoroutineScope()
     // Back at the top after going Home, as with the category grid.
     LaunchedEffect(state.goHomeSignal, state.searchReset) { listState.scrollToItem(0) }
+    val screenH = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    DisposableEffect(listState) {
+        val sc: suspend (Float) -> Unit = { f -> listState.animateScrollBy(f * screenH) }
+        val before = Pad.scrollers[Pad.Layer.LIBRARY]
+        Pad.scrollers[Pad.Layer.LIBRARY] = sc
+        onDispose { if (Pad.scrollers[Pad.Layer.LIBRARY] === sc) { if (before != null) Pad.scrollers[Pad.Layer.LIBRARY] = before else Pad.scrollers.remove(Pad.Layer.LIBRARY) } }
+    }
     // Header item index per letter (each letter is a header item and a group item).
     val headerIndex = remember(grouped) { grouped.keys.withIndex().associate { (i, k) -> k to i * 2 } }
     BoxWithConstraints(modifier) {
@@ -240,6 +257,12 @@ private fun AlphaList(apps: List<AppInfo>, modifier: Modifier, showIndex: Boolea
                             Modifier
                                 .fillMaxWidth()
                                 .onGloballyPositioned { pos = it.positionInRoot() }
+                                .padTarget("l:" + a.key, Pad.Layer.LIBRARY, 12.dp, growTo = 1f,
+                                    onMenu = {
+                                        val px = with(density) { 40.dp.toPx() }
+                                        openMenu(state, MenuTarget.App(a, null, true), Rect(pos + Offset(with(density) { 12.dp.toPx() }, with(density) { 8.dp.toPx() }), Size(px, px)))
+                                    },
+                                ) { onOpen(a) }
                                 .pointerInput(a.key) {
                                     detectTapGestures(
                                         onTap = { onOpen(a) },

@@ -7,13 +7,33 @@
 
 ## Current State
 
-Version 1.7 (versionCode 10), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
+Version 1.7.1 (versionCode 11), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- 1.7.1 (released):
+  - Haptic (LONG_PRESS) whenever edit mode starts, via `LaunchedEffect(state.editMode)` in
+    LauncherRoot (long press on the Home Screen, Edit Home Screen, or a drag).
+  - Game controller support, `ui/Gamepad.kt` (`object Pad`). Items register with
+    `Modifier.padTarget(id, layer, corner, growTo, onMenu, onActivate)`: Home icons/folders, dock
+    and recent apps, folder apps, App Library grid cells/clusters and list rows, category
+    overlay, context-menu rows, alert buttons. The topmost layer (ALERT > MENU > FOLDER >
+    CATEGORY > LIBRARY/HOME; NONE while typing) gets the focus. MainActivity routes controller
+    key/motion events (source gamepad/joystick/dpad) to `Pad.onKey`/`Pad.onMotion`; a touch
+    hides the ring (`Pad.onTouch`). Controls: D-pad / left stick (hysteresis, auto-repeat) move
+    to the nearest item that way, changing page at the edge; A/X/Enter open; Y/Start/Menu open
+    the item's menu; B runs the normal Back; L1/R1 previous/next page; L2/R2 (keys or analog)
+    first/last page. A white ring (`PadFocusRing`) is drawn on top, and the selected item grows
+    to 110% (rows don't grow). Lists scroll with bring-into-view, plus `Pad.scrollers` when the
+    next row isn't composed yet.
+  - Gotchas found: (1) `boundsInRoot()` gave empty rects for home cells, so targets use
+    `positionInRoot()` + size and a screen check; (2) a controller key leaves touch mode and
+    Compose would focus the first focusable (on Today view) and scroll the pager there; the
+    LauncherRoot Box refuses focus entry (`focusProperties { enter = Cancel }` + `focusGroup()`);
+    (3) bring-into-view is only used in LIBRARY/FOLDER/CATEGORY, never on Home (pager jumps).
 - 1.7 (released):
   - Folders: tap the folder name to rename it (also outside edit mode); in edit mode apps
     inside a folder show the − badge (Delete App / Remove from Home Screen, which takes it out of
@@ -167,6 +187,15 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Sixteenth pass (2026-12-08), 1.7.1, Alldocube, controller keys injected with `adb shell input
+gamepad keyevent`: first press shows the ring without moving; D-pad across Home and down into
+the dock; right/left at the edge changes page (landing on the item at the same height);
+App Library list scrolls as focus moves down; A on a folder opens it with focus inside, B closes
+it and focus returns to the folder; Y opens the menu with focus on its rows, B closes it; B
+leaves edit mode. Long press on the Home Screen enters edit mode with a vibration (seen in
+`dumpsys vibrator_manager`). Not tested: a real controller, the analog stick and analog
+triggers (adb can't inject axes), L2/R2, alerts, the S26 (installed, but it was locked).
 
 Fifteenth pass (2026-12-08), Alldocube: installed Arcticons 15.4.7 ("normal" APK from the
 official GitHub release, package com.donnnno.arcticons). Settings → Icon Pack listed it; after

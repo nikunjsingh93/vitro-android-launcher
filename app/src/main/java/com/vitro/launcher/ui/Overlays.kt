@@ -242,7 +242,13 @@ private fun FolderAppCell(folder: HomeItem.Folder, key: String, m: HomeMetrics, 
                     },
                 )
             },
-    ) { IconImage(key, m.icon, Modifier.onGloballyPositioned { iconPos = it.positionInRoot() }) }
+    ) {
+        IconImage(key, m.icon, Modifier
+            .onGloballyPositioned { iconPos = it.positionInRoot() }
+            .padTarget("f:$key", Pad.Layer.FOLDER, m.icon * 0.225f,
+                onMenu = { if (!state.editMode) openMenu(state, MenuTarget.App(app, null, false), Rect(iconPos, Size(px, px))) },
+            ) { if (!state.editMode) { state.launch(app, Rect(iconPos, Size(px, px))); state.closeFolder() } })
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ app library category
@@ -284,7 +290,10 @@ fun CategoryOverlay(m: HomeMetrics) {
 
 /** An app icon that launches on tap and offers the App Library menu on long press. */
 @Composable
-fun LibraryAppCell(app: AppInfo, size: Dp, labelSize: androidx.compose.ui.unit.TextUnit, showLabel: Boolean = true, onLaunched: () -> Unit = {}) {
+fun LibraryAppCell(
+    app: AppInfo, size: Dp, labelSize: androidx.compose.ui.unit.TextUnit, showLabel: Boolean = true,
+    padId: String = "c:" + app.key, padLayer: Pad.Layer = Pad.Layer.CATEGORY, onLaunched: () -> Unit = {},
+) {
     val state = LocalState.current
     val density = LocalDensity.current
     val px = with(density) { size.toPx() }
@@ -299,7 +308,13 @@ fun LibraryAppCell(app: AppInfo, size: Dp, labelSize: androidx.compose.ui.unit.T
                 onLongPress = { openMenu(state, MenuTarget.App(app, null, true), Rect(iconPos, Size(px, px))) },
             )
         },
-    ) { IconImage(app.key, size, Modifier.onGloballyPositioned { iconPos = it.positionInRoot() }) }
+    ) {
+        IconImage(app.key, size, Modifier
+            .onGloballyPositioned { iconPos = it.positionInRoot() }
+            .padTarget(padId, padLayer, size * 0.225f,
+                onMenu = { openMenu(state, MenuTarget.App(app, null, true), Rect(iconPos, Size(px, px))) },
+            ) { state.launch(app, Rect(iconPos, Size(px, px))); onLaunched() })
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ context menu
@@ -405,6 +420,7 @@ fun ContextMenuOverlay(m: HomeMetrics) {
                             Modifier
                                 .fillMaxWidth()
                                 .height(rowH)
+                                .padTarget("m:$i", Pad.Layer.MENU, 8.dp, growTo = 1f) { state.contextMenu = null; r.action() }
                                 .clickable { state.contextMenu = null; r.action() }
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -451,11 +467,11 @@ fun AlertOverlay() {
                 if (horizontal) Row(Modifier.fillMaxWidth().height(44.dp)) {
                     a.buttons.forEachIndexed { i, b ->
                         if (i > 0) Box(Modifier.width(0.5.dp).fillMaxHeight().background(sep))
-                        AlertButtonView(b, Modifier.weight(1f)) { state.alert = null; b.action() }
+                        AlertButtonView(b, Modifier.weight(1f).padTarget("a:$i", Pad.Layer.ALERT, 8.dp, growTo = 1f) { state.alert = null; b.action() }) { state.alert = null; b.action() }
                     }
                 } else a.buttons.forEachIndexed { i, b ->
                     if (i > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(sep))
-                    AlertButtonView(b, Modifier.fillMaxWidth()) { state.alert = null; b.action() }
+                    AlertButtonView(b, Modifier.fillMaxWidth().padTarget("a:$i", Pad.Layer.ALERT, 8.dp, growTo = 1f) { state.alert = null; b.action() }) { state.alert = null; b.action() }
                 }
             }
         }

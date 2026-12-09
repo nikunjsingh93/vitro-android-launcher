@@ -71,6 +71,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import android.view.HapticFeedbackConstants
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -212,6 +214,25 @@ fun LauncherRoot(onOpenSettings: () -> Unit) {
             if (state.anyOverlay || state.editMode) state.onHomePressed(true) else if (pager.currentPage != off) state.goHomeSignal++
         }
 
+        // Game controller: page changes and the screen size for the focus ring.
+        Pad.state = state
+        Pad.scope = scope
+        Pad.screen = screenPx
+        Pad.onLibraryPage = { hasLib && pager.currentPage == libIndex }
+        Pad.pageBy = { d ->
+            val to = pager.currentPage + d
+            if (to in 0 until count) { scope.launch { pager.animateScrollToPage(to) }; true } else false
+        }
+        Pad.pageEnd = { last ->
+            val to = if (last) count - 1 else 0
+            if (to != pager.currentPage) { scope.launch { pager.animateScrollToPage(to) }; true } else false
+        }
+        LaunchedEffect(pager.settledPage) { if (Pad.active) { delay(80); Pad.settle() } }
+
+        // A haptic tick when the icons start jiggling (long press on the Home Screen, Edit Home Screen, or a drag).
+        val hapticView = LocalView.current
+        LaunchedEffect(state.editMode) { if (state.editMode) hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
+
         // While dragging, poll the drag target so dwell timers fire even if the finger rests.
         LaunchedEffect(state.drag != null) {
             if (state.drag != null && pager.currentPageOffsetFraction != 0f) launch { pager.animateScrollToPage(pager.currentPage) }
@@ -252,7 +273,13 @@ fun LauncherRoot(onOpenSettings: () -> Unit) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pointerInput(Unit) { rootDragWatcher(state, slop) },
+                    .pointerInput(Unit) { rootDragWatcher(state, slop) }
+                    // A controller key takes Android out of touch mode, which would hand Compose focus to
+                    // the first focusable thing (on Today view) and scroll the pager there. The launcher
+                    // runs its own controller focus (Pad), so refuse that automatic entry; text fields
+                    // still take focus when asked directly.
+                    .focusProperties { @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) this.enter = { androidx.compose.ui.focus.FocusRequester.Cancel } }
+                    .focusGroup(),
             ) {
                 // 1. wallpaper
                 WallpaperLayer(wallBlur)
@@ -326,6 +353,7 @@ fun LauncherRoot(onOpenSettings: () -> Unit) {
                 ContextMenuOverlay(metrics)
                 WidgetGallery(metrics)
                 AlertOverlay()
+                PadFocusRing()
 
                 // 4. dragged item
                 DragLayer(metrics)
@@ -518,7 +546,11 @@ fun HomeItemView(item: HomeItem, m: HomeMetrics, showLabel: Boolean, inDock: Boo
                     }) { MenuTarget.App(app, item.id, false) },
                 ),
             ) {
-                IconImage(item.appKey, iconSize, Modifier.onGloballyPositioned { iconRef.pos = it.positionInRoot() })
+                IconImage(item.appKey, iconSize, Modifier
+                    .onGloballyPositioned { iconRef.pos = it.positionInRoot() }
+                    .padTarget("h:" + item.id, Pad.Layer.HOME, iconSize * 0.225f,
+                        onMenu = { if (!state.editMode) openMenu(state, MenuTarget.App(app, item.id, false), Rect(iconRef.pos, Size(px, px))) },
+                    ) { if (!state.editMode) state.launch(app, Rect(iconRef.pos, Size(px, px))) })
             }
         }
         is HomeItem.Folder -> {
@@ -538,7 +570,11 @@ fun HomeItemView(item: HomeItem, m: HomeMetrics, showLabel: Boolean, inDock: Boo
                     gestureModifier(Size(px, px), onTap = { state.openFolderId = item.id }) { MenuTarget.Folder(item) },
                 ),
             ) {
-                FolderIconView(item.apps, iconSize, Modifier.onGloballyPositioned { iconRef.pos = it.positionInRoot() })
+                FolderIconView(item.apps, iconSize, Modifier
+                    .onGloballyPositioned { iconRef.pos = it.positionInRoot() }
+                    .padTarget("h:" + item.id, Pad.Layer.HOME, iconSize * 0.225f,
+                        onMenu = { if (!state.editMode) openMenu(state, MenuTarget.Folder(item), Rect(iconRef.pos, Size(px, px))) },
+                    ) { state.openFolderId = item.id })
             }
         }
         is HomeItem.Widget -> {
@@ -683,7 +719,11 @@ private fun RecentDockIcon(app: AppInfo, size: Dp) {
                     onLongPress = { if (!state.editMode) openMenu(state, MenuTarget.App(app, null, true), Rect(pos, Size(px, px))) },
                 )
             },
-    ) { IconImage(app.key, size) }
+    ) {
+        IconImage(app.key, size, Modifier.padTarget("r:" + app.key, Pad.Layer.HOME, size * 0.225f,
+            onMenu = { if (!state.editMode) openMenu(state, MenuTarget.App(app, null, true), Rect(pos, Size(px, px))) },
+        ) { if (!state.editMode) state.launch(app, Rect(pos, Size(px, px))) })
+    }
 }
 
 // ------------------------------------------------------------------------------------------------ indicator & edit bar

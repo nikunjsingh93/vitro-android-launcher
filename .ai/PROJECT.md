@@ -60,6 +60,7 @@ app/src/main/java/com/vitro/launcher/
     Library.kt         App Library UI
     Search.kt          Spotlight search
     Overlays.kt        Folders, context menu, alerts, widget gallery
+    Gamepad.kt         Game controller focus (Pad): targets, D-pad/stick/buttons, focus ring
     Widgets.kt         Built-in widgets and the widget palette
     WeatherWidget.kt   Weather widget (Small/Medium/Large)
     AppWidgetUi.kt     Hosting real Android widgets in Compose
