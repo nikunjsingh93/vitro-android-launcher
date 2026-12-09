@@ -7,14 +7,14 @@
 
 ## Current State
 
-Version 1.7 (versionCode 10) in the repo, not yet released (1.6 is the latest GitHub release). Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
+Version 1.7 (versionCode 10), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
 
 ## Recently Completed
 
-- 1.7 (unreleased):
+- 1.7 (released):
   - Folders: tap the folder name to rename it (also outside edit mode); in edit mode apps
     inside a folder show the − badge (Delete App / Remove from Home Screen, which takes it out of
     the folder; the folder closes when one app or none is left).
@@ -273,14 +273,13 @@ Not verified on device:
 
 ## Next Steps
 
-1. Release 1.7 when the user asks (icon packs checked with Arcticons on the Alldocube).
-2. Ask the user whether "Now" matches local readings better. Then try Android Widgets → Match Icons in Clear and Tinted (Weather now shows live
+1. Ask the user whether "Now" matches local readings better. Then try Android Widgets → Match Icons in Clear and Tinted (Weather now shows live
    data on both devices).
-3. Confirm with the user that the notification shade no longer jitters on swipe down.
-4. Have the user try resizing the Samsung Weather widget (Home and Today).
-5. Consider drag-to-reorder in the Today view edit mode.
-6. Add a release keystore (kept outside the repo) and signing config via environment variables.
-7. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).
+2. Confirm with the user that the notification shade no longer jitters on swipe down.
+3. Have the user try resizing the Samsung Weather widget (Home and Today).
+4. Consider drag-to-reorder in the Today view edit mode.
+5. Add a release keystore (kept outside the repo) and signing config via environment variables.
+6. Add unit tests for `placeItems` / `normalize` (pins, overflow, swaps).
 
 ## Additional Context
 
