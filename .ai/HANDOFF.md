@@ -7,14 +7,14 @@
 
 ## Current State
 
-Version 1.7.3 (versionCode 13), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
+Version 1.7.4 (versionCode 14), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
 
 ## Recently Completed
 
-- Unreleased (after 1.7.3): shortcuts pinned by other apps (Hermit lite apps, browsers). Hermit
+- 1.7.4 (released): shortcuts pinned by other apps (Hermit lite apps, browsers). Hermit
   said the launcher doesn't allow adding apps because no activity handled CONFIRM_PIN_SHORTCUT.
   - `PinShortcutActivity` shows "Add to Home Screen?" and accepts the request.
   - A pinned shortcut is an `AppInfo` with `shortcutId` and the key `shortcut:package/id#user`,
