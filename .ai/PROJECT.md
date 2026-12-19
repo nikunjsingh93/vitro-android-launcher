@@ -48,6 +48,7 @@ app/src/main/java/com/vitro/launcher/
   AppRepository.kt     App list, icon loading/rendering (dark plate removal, glyph styles)
   AppWidgets.kt        WidgetHostManager around AppWidgetHost
   IconPacks.kt         Icon pack discovery and appfilter.xml loading
+  PinShortcutActivity.kt  "Add to Home Screen?" dialog for shortcuts other apps pin
   Wallpapers.kt        Wallpaper bitmaps (sharp/soft/blurred) and accent color
   Motion.kt            Animation scale (system / on / off) for Compose and window transitions
   Gestures.kt          Notification shade expansion

@@ -2,7 +2,7 @@
 
 ## Last Updated
 
-- Date: 2026-12-08
+- Date: 2026-12-18
 - Agent: Claude Code (Claude Opus 5.5)
 
 ## Current State
@@ -14,6 +14,18 @@ before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- Unreleased (after 1.7.3): shortcuts pinned by other apps (Hermit lite apps, browsers). Hermit
+  said the launcher doesn't allow adding apps because no activity handled CONFIRM_PIN_SHORTCUT.
+  - `PinShortcutActivity` shows "Add to Home Screen?" and accepts the request.
+  - A pinned shortcut is an `AppInfo` with `shortcutId` and the key `shortcut:package/id#user`,
+    stored as a normal `HomeItem.App`, so drag, folders and dock reuse the app code. It is in
+    `AppRepository.byKey` only, never in `apps`/`allApps` (no App Library, Search, Manage Apps).
+  - Shortcuts are only readable while Vitro is the default Home app and the profile is unlocked;
+    otherwise a missing one is kept on Home, not dropped (`shortcutGone`), and re-read on resume.
+  - `save()` unpins shortcuts no longer on Home (`unpinExcept`). Shortcuts accepted before the
+    layout was loaded are added on load. Home opens on the page where a new one landed.
+  - No notification badge on shortcuts (it would be the host app's count).
+  - Pinning widgets from other apps (CONFIRM_PIN_APPWIDGET) is not supported.
 - 1.7.3 (released): Clear/Tinted glyph fallback in `IconFactory.renderGlyph`. Some icons
   came out as an empty tile: Most Wanted (a full-bleed dark photo) and ThinkRead (a purple book
   on a white tile, adaptive with no monochrome layer); the plate removal took everything away.
@@ -203,6 +215,12 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Twentieth pass (2026-12-18), S26, Clear style, with Hermit: Add to Home Screen shows Vitro's
+dialog; Add puts the icon on Home and Home opens on its page; it survives a launcher restart;
+tapping opens the lite app; Remove Shortcut removes it; adding it again works. Not tested:
+dragging a shortcut or putting it in a folder or the dock, accepting with the launcher process
+dead, other apps' pin requests, other icon styles, the Alldocube.
 
 Nineteenth pass (2026-12-08), S26, Clear style: ThinkRead shows a white book (was an inverted
 grey one); Home and App Library icons otherwise look as before.

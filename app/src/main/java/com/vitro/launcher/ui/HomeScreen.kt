@@ -145,7 +145,8 @@ fun askRemoveApp(state: LauncherState, app: AppInfo, itemId: String?, folderId: 
     }
     state.alert = AlertState(
         "Remove “${app.label}”?",
-        if (itemId != null || folderId != null) "Removing from Home Screen will keep the app in your App Library." else "Deleting this app will also delete its data.",
+        if (app.isShortcut) "This removes the shortcut only. Nothing is deleted from the app that made it."
+        else if (itemId != null || folderId != null) "Removing from Home Screen will keep the app in your App Library." else "Deleting this app will also delete its data.",
         buttons,
     )
 }
@@ -529,6 +530,7 @@ fun HomeItemView(item: HomeItem, m: HomeMetrics, showLabel: Boolean, inDock: Boo
 
     when (item) {
         is HomeItem.App -> {
+            state.apps.iconEpoch // pinned shortcuts can change without the app list changing
             val app = appsList.let { state.apps.byKey[item.appKey] } ?: return
             val px = with(density) { iconSize.toPx() }
             IconCell(
@@ -536,7 +538,7 @@ fun HomeItemView(item: HomeItem, m: HomeMetrics, showLabel: Boolean, inDock: Boo
                 label = if (showLabel && !inDock) app.label else null,
                 labelSize = m.profile.labelSize,
                 jiggleSeed = if (edit) item.id else null,
-                badge = if (prefs.badges) badges[app.packageName] ?: 0 else 0,
+                badge = if (prefs.badges) badges[app.badgePackage] ?: 0 else 0,
                 pressed = pressed && !edit,
                 onMinus = if (edit && !hidden) ({ askRemoveApp(state, app, item.id) }) else null,
                 hidden = hidden,
@@ -556,7 +558,7 @@ fun HomeItemView(item: HomeItem, m: HomeMetrics, showLabel: Boolean, inDock: Boo
         }
         is HomeItem.Folder -> {
             val px = with(density) { iconSize.toPx() }
-            val count = if (prefs.badges) item.apps.sumOf { k -> state.apps.byKey[k]?.let { badges[it.packageName] } ?: 0 } else 0
+            val count = if (prefs.badges) item.apps.sumOf { k -> state.apps.byKey[k]?.let { badges[it.badgePackage] } ?: 0 } else 0
             IconCell(
                 iconSize = iconSize,
                 label = if (showLabel && !inDock) item.name else null,

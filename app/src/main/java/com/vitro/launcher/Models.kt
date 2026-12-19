@@ -6,7 +6,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** One launchable activity. [key] is stable across restarts: "package/class#userSerial". */
+/**
+ * One launchable activity. [key] is stable across restarts: "package/class#userSerial".
+ * A shortcut another app pinned to Home is also an AppInfo, with [shortcutId] set and the key
+ * "shortcut:package/id#userSerial", so it moves, folds and docks like an app.
+ */
 data class AppInfo(
     val key: String,
     val label: String,
@@ -16,8 +20,12 @@ data class AppInfo(
     val installTime: Long,
     val category: Int,
     val isSystem: Boolean,
+    val shortcutId: String? = null,
 ) {
     val packageName: String get() = component.packageName
+    val isShortcut get() = shortcutId != null
+    /** Package whose notification count this icon shows; none for shortcuts (it would be the host app's). */
+    val badgePackage: String? get() = if (isShortcut) null else packageName
 }
 
 enum class WidgetType(val title: String, val description: String, val sizes: List<WidgetSize>) {

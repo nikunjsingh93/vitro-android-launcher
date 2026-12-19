@@ -53,6 +53,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Lets other apps (Hermit, browsers) pin shortcuts to the Home Screen. -->
+        <activity
+            android:name=".PinShortcutActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Vitro.Dialog">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".weather.ui.WeatherActivity"
             android:exported="true"

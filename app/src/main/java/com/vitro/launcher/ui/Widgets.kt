@@ -395,7 +395,7 @@ private fun BatteryWidget(size: WidgetSize, u: Float) {
 @Composable
 private fun SuggestionsWidget(u: Float, onLaunch: ((String) -> Unit)?) {
     val app = com.vitro.launcher.LauncherApp.instance
-    val all = app.apps.byKey
+    val all = app.apps.byKey.filterValues { !it.isShortcut }
     val keys = (app.prefs.suggestions().filter { it in all } + all.values.filter { !it.isSystem }.map { it.key }).distinct().take(8)
     Column(
         Modifier.fillMaxSize().then(if (LocalWidgetPal.current.glassy) Modifier else Modifier.glass(RoundedCornerShape(0.dp))).padding((10 * u).dp),

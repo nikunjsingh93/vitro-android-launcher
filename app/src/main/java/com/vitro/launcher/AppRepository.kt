@@ -58,7 +58,7 @@ class AppRepository(private val ctx: Context) {
     /** Every launchable app, hidden ones included (Settings → Manage Apps). */
     private val _all = MutableStateFlow<List<AppInfo>>(emptyList())
     val allApps: StateFlow<List<AppInfo>> = _all
-    /** All apps by key, hidden ones included. */
+    /** All apps by key, hidden ones and pinned shortcuts included. */
     @Volatile var byKey: Map<String, AppInfo> = emptyMap(); private set
 
     // ---- hidden apps: left out of Home, App Library and Search ----
@@ -78,6 +78,74 @@ class AppRepository(private val ctx: Context) {
         _apps.value = _all.value.filter { it.key !in h }
     }
     private val infos = HashMap<String, LauncherActivityInfo>()
+
+    // ---- shortcuts pinned by other apps ----
+    private val shortcutInfos = HashMap<String, ShortcutInfo>()
+    /** Users whose pinned shortcuts could be read; for the others a missing shortcut means "unknown", not "gone". */
+    @Volatile private var readableUsers: Set<Long> = emptySet()
+
+    private fun shortcutKey(s: ShortcutInfo) = "$SHORTCUT${s.`package`}/${s.id}#${userManager.getSerialNumberForUser(s.userHandle)}"
+
+    fun shortcutLabel(s: ShortcutInfo): String =
+        (s.shortLabel?.toString()?.trim()?.ifEmpty { null } ?: s.longLabel?.toString()?.trim()).orEmpty().ifEmpty { s.`package` }
+
+    private fun shortcutApp(s: ShortcutInfo) = AppInfo(
+        key = shortcutKey(s), label = shortcutLabel(s),
+        component = s.activity ?: ComponentName(s.`package`, s.`package`),
+        user = s.userHandle, isWorkProfile = s.userHandle != Process.myUserHandle(),
+        installTime = 0L, category = ApplicationInfo.CATEGORY_UNDEFINED, isSystem = false, shortcutId = s.id,
+    )
+
+    private fun loadShortcuts(): List<AppInfo> {
+        val ok = HashSet<Long>()
+        val found = HashMap<String, ShortcutInfo>()
+        if (runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) for (user in userManager.userProfiles) {
+            val q = LauncherApps.ShortcutQuery().setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+            // Throws while the profile is locked or paused.
+            val list = runCatching { launcherApps.getShortcuts(q, user) }.getOrNull() ?: continue
+            ok += userManager.getSerialNumberForUser(user)
+            for (s in list) found[shortcutKey(s)] = s
+        }
+        synchronized(shortcutInfos) { shortcutInfos.clear(); shortcutInfos.putAll(found) }
+        readableUsers = ok
+        return found.values.map(::shortcutApp)
+    }
+
+    fun pinnedShortcuts(): List<AppInfo> = byKey.values.filter { it.isShortcut }
+
+    /** True when [key] is a pinned shortcut that is certainly gone (its app was removed or took it back). */
+    fun shortcutGone(key: String) = key !in byKey && key.substringAfterLast('#').toLongOrNull() in readableUsers
+
+    /** Registers a shortcut the user just accepted, ahead of the reload that will also find it. */
+    fun onPinned(s: ShortcutInfo): AppInfo {
+        val a = shortcutApp(s)
+        synchronized(shortcutInfos) { shortcutInfos[a.key] = s }
+        byKey = byKey + (a.key to a)
+        scheduleReload() // also cancels a reload that started before the pin
+        return a
+    }
+
+    /** Releases pinned shortcuts that are no longer anywhere on Home. */
+    fun unpinExcept(onHome: Set<String>) {
+        val pinned = pinnedShortcuts()
+        val gone = pinned.filter { it.key !in onHome }
+        if (gone.isEmpty()) return
+        byKey = byKey - gone.map { it.key }.toSet()
+        for ((where, _) in gone.groupBy { it.packageName to it.user }) {
+            val keep = pinned.filter { it.key in onHome && it.packageName == where.first && it.user == where.second }.mapNotNull { it.shortcutId }
+            runCatching { launcherApps.pinShortcuts(where.first, keep, where.second) }
+        }
+    }
+
+    /** Reads shortcuts again if some on Home are missing, e.g. after Vitro became the default Home app. */
+    fun retryShortcuts(onHome: Set<String>) {
+        if (onHome.any { it.startsWith(SHORTCUT) && it !in byKey }) scheduleReload()
+    }
+
+    /** Icon for the "Add to Home Screen?" dialog. */
+    fun pinPreview(s: ShortcutInfo): ImageBitmap? = runCatching {
+        launcherApps.getShortcutIconDrawable(s, ctx.resources.displayMetrics.densityDpi)?.let { IconFactory.render(it, ICON_PX).asImageBitmap() }
+    }.getOrNull()
 
     private val iconCache = LruCache<String, ImageBitmap>(400)
 
@@ -111,20 +179,28 @@ class AppRepository(private val ctx: Context) {
             override fun onPackageChanged(p: String, u: UserHandle) = scheduleReload(p)
             override fun onPackagesAvailable(p: Array<out String>, u: UserHandle, r: Boolean) = scheduleReload(*p)
             override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, r: Boolean) = scheduleReload(*p)
+            // Fires for every app's dynamic shortcuts too; only pinned ones matter here.
+            override fun onShortcutsChanged(p: String, l: MutableList<ShortcutInfo>, u: UserHandle) {
+                if (byKey.values.any { it.isShortcut && it.packageName == p }) scheduleReload(p)
+            }
         }, Handler(Looper.getMainLooper()))
         scheduleReload()
     }
 
     private fun scheduleReload(vararg changed: String) {
         if (packPkg.isNotEmpty() && packPkg in changed) setIconPack(packPkg)
-        changed.forEach { pkg -> iconCache.snapshot().keys.filter { it.startsWith("$pkg/") }.forEach { iconCache.remove(it) } }
+        changed.forEach { pkg -> iconCache.snapshot().keys.filter { it.startsWith("$pkg/") || it.startsWith("$SHORTCUT$pkg/") }.forEach { iconCache.remove(it) } }
         reloadJob?.cancel()
         reloadJob = scope.launch {
             delay(if (_apps.value.isEmpty()) 0 else 250)
             val list = withContext(Dispatchers.IO) { loadApps() }
-            byKey = list.associateBy { it.key }
+            val pinned = withContext(Dispatchers.IO) { loadShortcuts() }
+            val before = pinnedShortcuts().toSet()
+            byKey = (list + pinned).associateBy { it.key }
             _all.value = list
             publish()
+            // The app list may be unchanged: make icons and labels on screen re-read theirs.
+            if (pinned.isNotEmpty() && (before != pinned.toSet() || changed.isNotEmpty())) iconEpoch++
         }
     }
 
@@ -164,6 +240,7 @@ class AppRepository(private val ctx: Context) {
         val ck = cacheKey(key, style)
         iconCache.get(ck)?.let { return it }
         return withContext(Dispatchers.IO) {
+            if (key.startsWith(SHORTCUT)) return@withContext shortcutBitmap(key, style)?.asImageBitmap()?.also { iconCache.put(ck, it) }
             val info = synchronized(infos) { infos[key] } ?: return@withContext null
             val d = runCatching { info.getIcon(0) }.getOrNull() ?: return@withContext null
             val p = pack
@@ -188,10 +265,27 @@ class AppRepository(private val ctx: Context) {
         }
     }
 
+    /** A pinned shortcut's own icon in the current style (icon packs only know apps). */
+    private fun shortcutBitmap(key: String, style: Int): Bitmap? {
+        val s = synchronized(shortcutInfos) { shortcutInfos[key] } ?: return null
+        val d = runCatching { launcherApps.getShortcutIconDrawable(s, ctx.resources.displayMetrics.densityDpi) }.getOrNull()
+            ?: runCatching { ctx.packageManager.getApplicationIcon(s.`package`) }.getOrNull() ?: return null
+        return when (style) {
+            1 -> IconFactory.renderDark(d, ICON_PX)
+            // Website icons are mostly a logo on a plain tile: drawing the finished tile first sends them
+            // through the tile path, where a black logo becomes solid white instead of translucent.
+            2 -> IconFactory.renderGlyph(BitmapDrawable(ctx.resources, IconFactory.render(d, ICON_PX)), ICON_PX)
+            3 -> IconFactory.renderGlyph(d, ICON_PX, keepColor = true)
+            else -> IconFactory.render(d, ICON_PX)
+        }
+    }
+
     // ---- actions ----
 
     fun launch(app: AppInfo, bounds: Rect?, opts: Bundle?): Boolean = try {
-        launcherApps.startMainActivity(app.component, app.user, bounds, opts); true
+        if (app.shortcutId != null) launcherApps.startShortcut(app.packageName, app.shortcutId, bounds, opts, app.user)
+        else launcherApps.startMainActivity(app.component, app.user, bounds, opts)
+        true
     } catch (e: Exception) {
         false
     }
@@ -212,9 +306,10 @@ class AppRepository(private val ctx: Context) {
         }
     }
 
-    fun canUninstall(app: AppInfo) = !app.isSystem
+    fun canUninstall(app: AppInfo) = !app.isSystem && !app.isShortcut
 
     fun shortcuts(app: AppInfo): List<ShortcutInfo> {
+        if (app.isShortcut) return emptyList()
         if (!runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) return emptyList()
         val q = LauncherApps.ShortcutQuery()
             .setPackage(app.packageName)
@@ -245,6 +340,8 @@ class AppRepository(private val ctx: Context) {
 
     companion object {
         const val ICON_PX = 192
+        /** Key prefix of shortcuts pinned by other apps. */
+        const val SHORTCUT = "shortcut:"
 
         /**
          * Per-app scale of the Clear/Tinted tile glyph's contrast ramp (< 1 brightens faint parts).

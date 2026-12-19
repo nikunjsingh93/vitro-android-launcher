@@ -200,6 +200,7 @@ class MainActivity : ComponentActivity() {
         Motion.refresh(this, app.prefs.animations)
         if (!Motion.enabled) noWindowTransitions()
         if (!app.state.spotlight) dropKeyboard()
+        app.apps.retryShortcuts(app.state.layout.allAppKeys())
         if (app.state.hasWidget(WidgetType.WEATHER)) com.vitro.launcher.weather.WeatherHub.refreshIfStale(this)
         if (wentToApp) {
             wentToApp = false

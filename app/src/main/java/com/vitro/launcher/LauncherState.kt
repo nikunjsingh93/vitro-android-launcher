@@ -127,6 +127,9 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
                 if (todayFile.exists()) HomeLayout.fromJson(todayFile.readText())?.pages?.firstOrNull()?.filterIsInstance<HomeItem.Widget>() else null
             } ?: defaultToday()
             knownKeys = known ?: present.toMutableSet()
+            // Shortcuts accepted while the Home Screen wasn't loaded yet.
+            val lost = apps.pinnedShortcuts().filter { it.key !in layout.allAppKeys() }
+            if (lost.isNotEmpty()) layout = layout.copy(pages = layout.pages.dropLast(1) + listOf(layout.pages.lastOrNull().orEmpty() + lost.map { HomeItem.App(HomeItem.newId(), it.key) }))
             loaded = true
         }
         val known = knownKeys!!
@@ -144,9 +147,10 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
     }
 
     private fun removeMissing(l: HomeLayout, present: Set<String>): HomeLayout {
+        fun here(key: String) = if (key.startsWith(AppRepository.SHORTCUT)) !apps.shortcutGone(key) else key in present
         fun fix(i: HomeItem): HomeItem? = when (i) {
-            is HomeItem.App -> if (i.appKey in present) i else null
-            is HomeItem.Folder -> i.copy(apps = i.apps.filter { it in present }).takeIf { it.apps.isNotEmpty() }
+            is HomeItem.App -> if (here(i.appKey)) i else null
+            is HomeItem.Folder -> i.copy(apps = i.apps.filter(::here)).takeIf { it.apps.isNotEmpty() }
             is HomeItem.Widget -> i
         }
         return l.copy(pages = l.pages.map { p -> p.mapNotNull(::fix) }, dock = l.dock.mapNotNull(::fix))
@@ -245,6 +249,8 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
     private fun save() {
         saveJob?.cancel()
         val snapshot = layout
+        // Mid-drag an item can be briefly off the layout; endDrag saves again.
+        if (loaded && drag == null) apps.unpinExcept(snapshot.allAppKeys())
         val known = knownKeys?.toList().orEmpty()
         saveJob = scope.launch {
             delay(300)
@@ -286,7 +292,7 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
     // ------------------------------------------------------------------ user actions
 
     fun launch(app: AppInfo, bounds: Rect?) {
-        prefs.recordLaunch(app.key)
+        if (!app.isShortcut) prefs.recordLaunch(app.key)
         launcher?.invoke(app, bounds)
     }
 
@@ -355,6 +361,14 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
         layout = replaceItem(layout, folderId, f.copy(apps = f.apps - key))
         save()
         if (f.apps.size <= 1 && openFolderId == folderId) closeFolder()
+    }
+
+    /** Puts a just accepted shortcut on Home. Before the layout is loaded, loading picks it up. */
+    fun addPinned(app: AppInfo) {
+        if (!loaded) return
+        if (!isOnHome(app.key)) addToHome(app)
+        // Home opens on the page where it landed.
+        layout.pages.indexOfFirst { p -> p.any { (it as? HomeItem.App)?.appKey == app.key } }.takeIf { it >= 0 }?.let { pageRequest = it }
     }
 
     fun addToHome(app: AppInfo) {

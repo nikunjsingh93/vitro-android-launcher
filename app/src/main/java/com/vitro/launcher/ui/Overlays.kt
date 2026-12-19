@@ -208,6 +208,7 @@ private fun FolderContent(folder: HomeItem.Folder, m: HomeMetrics) {
 @Composable
 private fun FolderAppCell(folder: HomeItem.Folder, key: String, m: HomeMetrics, hidden: Boolean) {
     val state = LocalState.current
+    state.apps.iconEpoch // pinned shortcuts can change without the app list changing
     val app = state.apps.byKey[key] ?: return
     val density = LocalDensity.current
     val px = with(density) { m.icon.toPx() }
@@ -338,7 +339,7 @@ private fun menuRows(state: LauncherState, cm: ContextMenuState): List<MenuRow> 
             } else {
                 rows += MenuRow("Edit Home Screen", Icons.Default.Apps) { state.enterEditMode() }
                 rows += MenuRow("App Info", Icons.Default.Info) { state.apps.openAppInfo(t.app) }
-                if (t.itemId != null) rows += MenuRow("Remove App", Icons.Default.RemoveCircleOutline, destructive = true) { askRemoveApp(state, t.app, t.itemId) }
+                if (t.itemId != null) rows += MenuRow(if (t.app.isShortcut) "Remove Shortcut" else "Remove App", Icons.Default.RemoveCircleOutline, destructive = true) { askRemoveApp(state, t.app, t.itemId) }
             }
         }
         is MenuTarget.Folder -> {
