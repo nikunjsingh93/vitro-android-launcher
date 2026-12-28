@@ -2,7 +2,7 @@
 
 ## Last Updated
 
-- Date: 2026-12-18
+- Date: 2026-12-27
 - Agent: Claude Code (Claude Opus 5.5)
 
 ## Current State
@@ -14,6 +14,20 @@ before version control, so there is no git history before it.
 
 ## Recently Completed
 
+- Unreleased (after 1.7.4), Home layout:
+  - The S26 twice lost its Free Placement arrangement (all pages merged into one, positions cleared).
+    - Cause: the phone row count came from the current screen shape: 6 rows when taller than 2:1, else 5.
+    - Drawn sideways for a moment (e.g. after a landscape game), the S26 got 5 rows.
+    - That grid change made `setGrid` flatten every page, clear `pos` and save.
+    - Fix, part 1: `rememberProfile` now uses the upright ratio.
+    - Fix, part 2: `setGrid` no longer flattens or clears pins. Pins that fit stay, the rest flow
+      and overflow moves on.
+    - Fix, part 3: the reflowed layout isn't saved. If the grid returns before anything changes,
+      the earlier layout is restored exactly (`gridBackup`/`reflowed`).
+  - Dropping an icon on the edge of another (a swap) when it came from another page or the dock:
+    - The other icon now takes the dragged icon's old place on that page or its dock slot.
+    - It is no longer pushed onto a later page when the target page is full.
+    - Within one page, swaps already worked.
 - 1.7.4 (released): shortcuts pinned by other apps (Hermit lite apps, browsers). Hermit
   said the launcher doesn't allow adding apps because no activity handled CONFIRM_PIN_SHORTCUT.
   - `PinShortcutActivity` shows "Add to Home Screen?" and accepts the request.
@@ -215,6 +229,13 @@ Fourth pass (same day), S26 Ultra, Clear style, release build with the tile-glyp
 - Not checked on the phone itself: YouTube, YT Music, Camera, Facebook, Instagram, Calendar,
   Calculator (only in the offline render); the Tinted style; the tablet (no themed tiles there,
   so its icons take the unchanged path).
+
+Twenty-first pass (2026-12-27), S26, Free Placement:
+- `wm size 1080x1600` (5-row grid): every icon kept its cell, and the bottom row moved to the next page.
+- `wm size reset`: the Home page came back pixel-identical, apart from the clock hands.
+- Not tested:
+  - the cross-page and dock swap by hand;
+  - a launcher restart while the grid is changed (the saved layout is the original, so it should load unchanged).
 
 Twentieth pass (2026-12-18), S26, Clear style, with Hermit: Add to Home Screen shows Vitro's
 dialog; Add puts the icon on Home and Home opens on its page; it survives a launcher restart;

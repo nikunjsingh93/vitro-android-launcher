@@ -194,13 +194,23 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
     fun setGrid(c: Int, r: Int, dock: Int) {
         if (!gridReady.isCompleted) { cols = c; rows = r; dockCapacity = dock; gridReady.complete(Unit); return }
         if (c == cols && r == rows && dock == dockCapacity) return
-        val capacityChanged = c * r != cols * rows
+        val before = Triple(cols, rows, layout)
         cols = c; rows = r; dockCapacity = dock
         if (!loaded) return
-        // Rotation keeps capacity (cols/rows swap) so pages stay as arranged; a real size change reflows everything.
-        layout = normalize(if (capacityChanged) layout.copy(pages = listOf(layout.pages.flatten()), pos = emptyMap()) else layout)
-        save()
+        // Back on the grid the layout was arranged for, with nothing changed meanwhile: restore it exactly.
+        gridBackup?.let { (bc, br, bl) ->
+            if (bc == c && br == r && layout === reflowed) { layout = bl; gridBackup = null; reflowed = null; return }
+        }
+        // Positions are kept: pins that fit stay, the rest flow, overflow moves to the next page. Not saved,
+        // so a brief size change (a game in landscape, split screen) leaves the stored layout as it was.
+        if (gridBackup == null || layout !== reflowed) gridBackup = before
+        layout = normalize(layout)
+        reflowed = layout
     }
+
+    /** Layout and grid from before a grid size change, restored if the grid comes back untouched. */
+    private var gridBackup: Triple<Int, Int, HomeLayout>? = null
+    private var reflowed: HomeLayout? = null
 
     /** Flows overflow forward, keeps the dock within capacity and tidies folders and empty pages. */
     private fun normalize(l: HomeLayout): HomeLayout {
@@ -665,10 +675,31 @@ class LauncherState(private val ctx: Context, private val prefs: Prefs, val apps
                 pages[t.page] = pages[t.page] + item
                 val pos = l.pos.toMutableMap()
                 pos[item.id] = t.x to t.y
+                var dock = l.dock
                 t.swapWith?.let { other ->
-                    if (from != null && loc is Loc.Page && loc.page == t.page) pos[other] = from.x to from.y else pos.remove(other)
+                    when {
+                        loc is Loc.Page && from != null -> {
+                            pos[other] = from.x to from.y
+                            // From another page: the two trade places across pages, so a full page
+                            // doesn't push its icon onto a later page.
+                            if (loc.page != t.page) {
+                                val o = pages[t.page].firstOrNull { it.id == other }
+                                if (o != null) { pages[t.page] = pages[t.page] - o; pages[loc.page] = pages[loc.page] + o }
+                            }
+                        }
+                        // From the dock: the other icon takes its dock slot.
+                        loc is Loc.Dock && item !is HomeItem.Widget -> {
+                            val o = pages[t.page].firstOrNull { it.id == other }
+                            if (o != null && o !is HomeItem.Widget) {
+                                pages[t.page] = pages[t.page] - o
+                                dock = dock.toMutableList().also { it.add(loc.index.coerceIn(0, it.size), o) }
+                                pos.remove(other)
+                            } else pos.remove(other)
+                        }
+                        else -> pos.remove(other)
+                    }
                 }
-                layout = normalize(l.copy(pages = pages, pos = pos))
+                layout = normalize(l.copy(pages = pages, dock = dock, pos = pos))
             }
             is Target.DockIndex -> {
                 if (loc == Loc.Dock(t.index)) return

@@ -111,7 +111,9 @@ fun rememberProfile(prefs: Prefs): DeviceProfile {
     return when (form) {
         FormFactor.PHONE -> {
             val c = if (prefs.cols > 0) prefs.cols else 4
-            val r = if (prefs.rows > 0) prefs.rows else if (h / w.toFloat() > 2.0f) 6 else 5
+            // From the upright shape: a phone briefly drawn sideways (after a landscape game) must not
+            // get a different grid, or the Home Screen reflows.
+            val r = if (prefs.rows > 0) prefs.rows else if (maxOf(w, h) / minOf(w, h).toFloat() > 2.0f) 6 else 5
             DeviceProfile(form, landscape, c, r, (sw * 0.158f * 4f / c).coerceIn(48f, 72f).dp * scale, 11.5.sp, 4,
                 (sw * 0.055f).dp, w.dp, h.dp)
         }
