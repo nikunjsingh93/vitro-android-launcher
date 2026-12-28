@@ -7,14 +7,14 @@
 
 ## Current State
 
-Version 1.7.4 (versionCode 14), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
+Version 1.7.5 (versionCode 15), published as a GitHub release. Test devices now also include an 8″ Alldocube iPlay 80 mini Turbo (1600×2560, Android 16). The release APK builds cleanly and is installed and set as the
 default home app on the test device, an 11″ TCL tablet (1320×2112, Android with Liquid Glass
 shader support). This is the first commit to the repository; earlier development happened
 before version control, so there is no git history before it.
 
 ## Recently Completed
 
-- Unreleased (after 1.7.4), Home layout:
+- 1.7.5 (released), Home layout:
   - The S26 twice lost its Free Placement arrangement (all pages merged into one, positions cleared).
     - Cause: the phone row count came from the current screen shape: 6 rows when taller than 2:1, else 5.
     - Drawn sideways for a moment (e.g. after a landscape game), the S26 got 5 rows.
